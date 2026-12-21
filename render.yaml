@@ -1,0 +1,15 @@
+# Render Blueprint: one web service for API, /mcp, agent and web UI.
+# Database is Postgres on Neon; set DATABASE_URL in the Render dashboard (never in Git).
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: python
+    plan: free  # switch to a paid instance on Sat 26 Dec so it doesn't sleep during judging
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.7
+      - key: DATABASE_URL
+        sync: false
