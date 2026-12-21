@@ -22,6 +22,37 @@ Without `DATABASE_URL` the app uses a local SQLite file. To use Postgres, copy `
 to `.env` and set `DATABASE_URL` to your Neon connection string. Tables are created and the
 catalogue is seeded on startup (safe to repeat), or by hand with `python -m app.seed`.
 
+## Get a test token
+
+```bash
+curl -X POST http://localhost:8000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
+# → {"token": "tg_..."}
+```
+
+Each call creates a fresh user with that profile. Use the token as `Authorization: Bearer <token>`
+on the API, and (from Wed) on the MCP endpoint at `/mcp`.
+
+## REST API
+
+| Method | Path | What it does |
+|---|---|---|
+| POST | `/api/eval/token` | Fresh test user + bearer token (no login) |
+| POST | `/api/auth/signup`, `/api/auth/login` | Account sign-up and login → token |
+| GET/PUT | `/api/profile` | Diet, allergens, city, address, budget |
+| GET | `/api/restaurants?q=&cuisine=&max_price=&min_rating=&max_eta_minutes=&min_spice=&max_spice=` | Search in the user's city, diet and allergens always applied |
+| GET | `/api/restaurants/{id}/menu` | Menu the user may eat; description sanitised and marked untrusted |
+| GET/DELETE | `/api/cart` | View or clear the cart |
+| POST | `/api/cart/items` | `{dish_id, quantity, set_quantity, replace_cart}` |
+| DELETE | `/api/cart/items/{dish_id}` | Remove one dish |
+| POST | `/api/orders/preview` | Preview + confirmation id (`accept_over_budget` if over budget) |
+| POST | `/api/orders` | Place: `{confirmation_id, confirm_high_value}` |
+| GET | `/api/orders`, `/api/orders/{id}` | List / track |
+| POST | `/api/orders/{id}/cancel` | Cancel while PLACED or ACCEPTED |
+
+Errors are always `{"error": {"code", "reason", "next_step"}}`.
+
 ## Deploy (Render + Neon)
 
 1. Create a Neon project and copy its connection string.

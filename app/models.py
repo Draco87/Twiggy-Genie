@@ -159,6 +159,8 @@ class Order(Base):
     tax: Mapped[int] = mapped_column(Integer)
     total: Mapped[int] = mapped_column(Integer)
     eta_minutes: Mapped[int] = mapped_column(Integer)
+    prep_minutes: Mapped[int] = mapped_column(Integer)
+    travel_minutes: Mapped[int] = mapped_column(Integer)
     delivery_lat: Mapped[float] = mapped_column(Float)
     delivery_lng: Mapped[float] = mapped_column(Float)
     placed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
