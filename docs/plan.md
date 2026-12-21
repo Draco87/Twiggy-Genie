@@ -59,7 +59,12 @@ Only 13 distinct templates; 34 of the 40 are 7 templates repeated across cities.
 - **D2. Synonyms map:** groundnut/peanuts → peanut; nuts → peanut **and** tree_nut; cashew/almond/walnut/pista → tree_nut;
   milk/paneer/ghee/curd/cheese → dairy; wheat/maida → gluten; soya → soy; eggs → egg; prawn/shrimp/crab/lobster → shellfish.
   Anything else → block and say why.
-- **D3. Need the brief** for: the 8 tool names and schemas, the exact `/api/eval/token` contract, delivery fee/tax, travel speed for ETA, order statuses.
+- **D3. Brief received** (`docs/brief.md`): tool names, eval-token contract and lifecycle are fixed.
+  The brief does **not** set a delivery fee, taxes or travel speed, so these are ours to choose and
+  document. Proposed: travel = haversine km ÷ 20 km/h city speed (in minutes, rounded up); fee ₹30 flat
+  + 5% GST on items; ₹2,000 check on the final total including both.
+- **D4. Hidden tests = 15 MCP ordering tasks** with allergen, budget and injection traps. They talk to the
+  MCP tools directly, without Genie, so every rule must hold at the tool level.
 
 ## 5. Timeline
 

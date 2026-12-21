@@ -11,8 +11,17 @@ Dataset (do not modify, ids are used by hidden tests): `data/`.
 - Frontend: React (Vite), built into `web/dist` and served by FastAPI.
 
 ## MCP tools
-8 tools, names and schemas exactly as in the brief (TBD: fill in from `docs/brief.md`).
+Exactly these 8 names (hidden tests call them): `search_restaurants`, `get_menu`, `add_to_cart`,
+`view_cart`, `preview_order` (returns a confirmation id), `place_order` (requires that id),
+`track_order`, `cancel_order`. Typed input and output schemas. Bearer token per user; 401 without one.
 Each tool is a thin wrapper over a service function. No business rules in tool code or prompts.
+
+## Required HTTP contract
+`POST /api/eval/token` with `{"diet": "veg"|"jain"|"eggetarian"|"nonveg", "allergens": [...], "city": "...", "budget": 500}`
+creates a fresh user with that profile and returns `{"token": "..."}`, usable as the MCP bearer token.
+No login needed. The profile has no address, so use a default location per city.
+
+Order lifecycle: PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED (simulator, derived from time since placing).
 
 ## Safety rules live in the service layer only
 Diet filter, allergen block (add, preview, place), confirmation id (random, DB-stored, bound to user +
