@@ -53,7 +53,9 @@ async def chat(body: ChatBody, request: Request, user: CurrentUser, session: DB,
     if not text:
         raise ServiceError("EMPTY_MESSAGE", "The message is empty.", "Type what you would like to eat.", 422)
     await run_in_threadpool(_check_can_chat, session, user, body.conversation_id)
-    if user.id in _running:
+    user_id = user.id
+    session.close()  # FastAPI would keep this connection until the whole reply has streamed
+    if user_id in _running:
         raise ServiceError("CHAT_BUSY", "Genie is still answering your last message.",
                            "Wait for the reply to finish.", 409)
 
@@ -63,7 +65,7 @@ async def chat(body: ChatBody, request: Request, user: CurrentUser, session: DB,
     async def turn() -> None:
         try:
             async with asyncio.timeout(TURN_TIMEOUT):
-                await genie.run_turn(user.id, bearer_token(authorization), body.conversation_id, text,
+                await genie.run_turn(user_id, bearer_token(authorization), body.conversation_id, text,
                                      mcp_url, events.put_nowait)
         except* genie.TurnFailed as group:
             events.put_nowait(_first(group).event)  # task groups inside the MCP client wrap errors
@@ -72,11 +74,11 @@ async def chat(body: ChatBody, request: Request, user: CurrentUser, session: DB,
             events.put_nowait({"type": "error", "code": "GENIE_ERROR",
                                "message": "Something went wrong. Check your cart and orders, then try again."})
         finally:
-            _running.pop(user.id, None)
+            _running.pop(user_id, None)
             events.put_nowait(None)
 
     # A task of its own: if the browser disconnects mid-reply, the turn still finishes and is saved.
-    _running[user.id] = asyncio.create_task(turn())
+    _running[user_id] = asyncio.create_task(turn())
 
     async def stream():
         while True:

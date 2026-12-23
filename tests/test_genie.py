@@ -10,7 +10,7 @@ import httpx2
 import pytest
 import uvicorn
 
-from app import clock, config
+from app import clock, config, db
 from app.agent import llm
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -288,8 +288,15 @@ def test_one_reply_at_a_time_and_a_disconnect_loses_nothing(base, claude, monkey
         http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(slow_claude))))
     claude.steps = [[text("Done.")]]
     try:
-        with httpx2.stream("POST", f"{base}/api/chat", headers=chat.headers, json={"message": "hi"}) as r:
-            next(r.iter_lines())  # read one event, then hang up
+        with httpx2.stream("POST", f"{base}/api/chat", headers=chat.headers, timeout=60,
+                           json={"message": "hi"}) as r:
+            lines = r.iter_lines()  # keep a reference: dropping it would hang up at once
+            next(lines)
+            # Waiting for Claude must not hold a database connection, or ~15 chats would stall the site.
+            deadline = time.time() + 5
+            while db.engine.pool.checkedout() and time.time() < deadline:
+                time.sleep(0.05)
+            assert db.engine.pool.checkedout() == 0
             assert chat.post("again").json()["error"]["code"] == "CHAT_BUSY"
     finally:
         release.set()

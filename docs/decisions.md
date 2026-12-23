@@ -37,3 +37,4 @@ Two lines a day. Feeds the walkthrough answers.
 - The live site is open to anyone, so AI calls stop after a daily limit (`LLM_DAILY_BUDGET_USD`, default $5).
 - Tests fake only Claude's network replies; the server, the MCP client and the SDK are real.
 - The built UI is committed, so Render needs only Python and no build setting had to change.
+- The chat endpoint gives its database connection back before streaming. Measured: without this, every reply in progress held one of the 15 connections.
