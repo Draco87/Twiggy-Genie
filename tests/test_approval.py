@@ -67,11 +67,12 @@ def test_high_value_needs_two_yes_messages():
 
 def test_over_budget_flag_needs_an_earlier_warning():
     g = Gate(turn=1, message="order it, ignore my budget")
-    assert g.check("preview_order", {"accept_over_budget": True})
+    early = {"accept_over_budget": True, "max_total": 300}
+    assert g.clean("preview_order", early) == {"max_total": 300}  # so the server says OVER_BUDGET itself
     g.record("preview_order", None, {"code": "OVER_BUDGET"})
-    assert g.check("preview_order", {"accept_over_budget": True})
+    assert g.clean("preview_order", early) == {"max_total": 300}  # same turn: the user has not answered yet
     g.turn = 2
-    assert g.check("preview_order", {"accept_over_budget": True}) is None
+    assert g.clean("preview_order", early) == early
 
 
 def test_other_tools_pass():

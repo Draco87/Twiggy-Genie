@@ -1,13 +1,22 @@
 """Genie on Gemini: the same server and loop as test_genie.py; only Gemini's HTTP replies are scripted."""
 import asyncio
+from datetime import datetime
 import json
 
 import httpx2
 import pytest
 
-from app import config
+from app import clock, config, rules
 from app.agent import gemini
 from tests.test_genie import Chat, base, kinds  # noqa: F401  (base is a fixture)
+
+
+@pytest.fixture(autouse=True)
+def noon():
+    """Restaurants close at night; without this the order tests fail after 11 PM."""
+    clock.set_now(datetime(2026, 12, 24, 12, 0, tzinfo=rules.IST))
+    yield
+    clock.set_now(None)
 
 
 def say(t):

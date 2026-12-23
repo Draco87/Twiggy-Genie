@@ -52,19 +52,16 @@ class Gate:
     over_budget_turn: int | None = None
 
     def clean(self, tool: str, args: dict) -> dict:
-        """Drop confirm_high_value until the user has been asked, so the server does the asking."""
+        """Drop a flag that claims consent the user was never asked for. The server then returns the
+        error that makes Genie ask, and record() remembers it. Refusing here would leave no record."""
+        if tool == "preview_order" and (self.over_budget_turn is None or self.over_budget_turn >= self.turn):
+            return {k: v for k, v in args.items() if k != "accept_over_budget"}
         if tool == "place_order" and self.high_value_turn != self.turn - 1:
             return {k: v for k, v in args.items() if k != "confirm_high_value"}
         return args
 
     def check(self, tool: str, args: dict) -> dict | None:
         """Return a refusal, or None if the tool call may go to the MCP server."""
-        if tool == "preview_order" and args.get("accept_over_budget"):
-            if self.over_budget_turn is None or self.over_budget_turn >= self.turn:
-                return _refuse(
-                    "USER_APPROVAL_REQUIRED", "The user has not yet been told they are over budget.",
-                    "Call preview_order without accept_over_budget. If it returns OVER_BUDGET, tell the "
-                    "user the total and their budget, and wait for their answer.")
         if tool == "place_order":
             shown = self.preview_turn == self.turn - 1
             if not shown or args.get("confirmation_id") != self.preview_id:

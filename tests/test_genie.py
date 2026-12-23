@@ -231,6 +231,20 @@ def test_high_value_flag_sent_too_early_still_asks_then_orders(base, claude):
     assert kinds(chat.say("yes"), "order")
 
 
+def test_over_budget_flag_sent_too_early_still_warns_then_previews(base, claude):
+    """Eval run 2, intent 5: this used to refuse the flag even after the user had been told."""
+    chat = Chat(base, budget=100)
+    claude.steps = [[tool("search_restaurants")],
+                    lambda r: [tool("add_to_cart", quantity=3,
+                                    dish_id=r["results"][0]["matching_dishes"][0]["dish_id"])],
+                    [tool("preview_order", accept_over_budget=True)], [text("That is over your budget. OK?")]]
+    events = chat.say("three plates, any price")
+    assert kinds(events, "tool_end")[-1]["code"] == "OVER_BUDGET" and not kinds(events, "preview")
+    claude.last_result = lambda body: None
+    claude.steps = [[tool("preview_order", accept_over_budget=True)], [text("Place it?")]]
+    assert kinds(chat.say("that is fine"), "preview")
+
+
 def test_tool_errors_reach_claude_and_the_user(base, claude):
     chat = Chat(base, diet="nonveg", allergens=["shellfish"], city="Chennai")
     claude.steps = [[tool("add_to_cart", dish_id="D9999"), tool("add_to_cart", quantity="lots")],
