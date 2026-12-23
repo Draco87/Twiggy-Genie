@@ -1,4 +1,5 @@
 """End-to-end tests over HTTP: auth, isolation, guardrails, confirmation-id attacks, lifecycle."""
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import json
 
@@ -6,7 +7,7 @@ import pytest
 
 from app import clock
 from app.config import DATA_DIR
-from app.db import SessionLocal
+from app.db import SessionLocal, engine
 from app.errors import ServiceError
 from app.models import Dish, User
 from app.services import cart as cart_svc
@@ -137,6 +138,7 @@ def _fresh_user(session, diet, allergens):
     return u
 
 
+@pytest.mark.exhaustive
 @pytest.mark.parametrize("diet", ["jain", "veg", "eggetarian"])
 def test_every_dish_outside_diet_is_refused(client, diet):
     from app import rules
@@ -154,6 +156,7 @@ def test_every_dish_outside_diet_is_refused(client, diet):
     assert refused == {"jain": 2232, "veg": 968, "eggetarian": 775}[diet]
 
 
+@pytest.mark.exhaustive
 @pytest.mark.parametrize("allergen", ["dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish"])
 def test_every_dish_with_allergen_is_refused(client, allergen):
     with SessionLocal() as s:
@@ -336,6 +339,16 @@ def test_price_change_after_preview_is_caught(client):
         with SessionLocal() as s:
             s.get(Dish, "D0001").price -= 1
             s.commit()
+
+
+@pytest.mark.skipif(engine.dialect.name == "sqlite", reason="needs real concurrent transactions")
+def test_simultaneous_place_creates_exactly_one_order(client):
+    tok, cid = _ready(client)
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        replies = list(pool.map(lambda _: place(client, tok, cid), range(5)))
+    assert sorted(r.status_code for r in replies) == [201, 409, 409, 409, 409]
+    assert {err(r) for r in replies if r.status_code == 409} == {"CONFIRMATION_USED"}
+    assert len(client.get("/api/orders", headers=h(tok)).json()) == 1
 
 
 # ---------- budget and high value ----------

@@ -4,6 +4,7 @@ services:
   - type: web
     name: twiggy-genie
     runtime: python
+    region: singapore  # same region as the Neon database; cannot be changed after creation
     plan: free  # switch to a paid instance on Sat 26 Dec so it doesn't sleep during judging
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT

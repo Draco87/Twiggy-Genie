@@ -22,6 +22,15 @@ Without `DATABASE_URL` the app uses a local SQLite file. To use Postgres, copy `
 to `.env` and set `DATABASE_URL` to your Neon connection string. Tables are created and the
 catalogue is seeded on startup (safe to repeat), or by hand with `python -m app.seed`.
 
+### Run the tests on Postgres
+
+`pytest` uses a throwaway SQLite file. To run on the Postgres in `.env`, inside a temporary schema
+that is dropped afterwards (your real tables are not touched; takes about 2 minutes):
+
+```powershell
+$env:TEST_POSTGRES = "1"; pytest -q -m "not exhaustive"; Remove-Item Env:TEST_POSTGRES
+```
+
 ## Get a test token
 
 ```bash
