@@ -6,11 +6,13 @@ services:
     runtime: python
     region: singapore  # same region as the Neon database; cannot be changed after creation
     plan: free  # switch to a paid instance on Sat 26 Dec so it doesn't sleep during judging
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install -r requirements.txt  # the UI is prebuilt in web/dist
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.7
       - key: DATABASE_URL
+        sync: false
+      - key: LLM_API_KEY
         sync: false

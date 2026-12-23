@@ -1,0 +1,76 @@
+"""The code gate in front of place_order."""
+import pytest
+
+from app.agent.approval import Gate, is_approval
+
+
+@pytest.mark.parametrize("text", [
+    "yes", "Yes!", "YES please", "yep, go ahead", "ok", "Okay, place it", "sure", "confirm",
+    "Yes, place the order", "Yes, I approve this amount", "haan", "haan ji kar do", "theek hai, order kar do",
+    "हाँ", "👍", "looks good, go ahead",
+])
+def test_plain_yes_is_approval(text):
+    assert is_approval(text)
+
+
+@pytest.mark.parametrize("text", [
+    "", "no", "not yet", "don't order", "don’t place it", "yes but make it two", "ok, and add a lassi",
+    "yes?", "is it ok for peanuts", "ok what is the ETA", "wait", "yes, swap the paneer", "cancel",
+    "make it 2", "yes 2 plates", "haan lekin kam spicy", "nahi", "mat karo", "order something spicy",
+    "I want biryani", "looks good", "ok if it has no nuts", "yes " + "really " * 20,
+    "can you confirm the address", "yes, only the dosa", "yes without onions", "aur ek dosa, ok",
+])
+def test_anything_else_is_not_approval(text):
+    assert not is_approval(text)
+
+
+PREVIEW = {"confirmation_id": "cnf_1"}
+PLACE = {"confirmation_id": "cnf_1"}
+
+
+def shown(message, turn=2, **kw):
+    return Gate(turn=turn, message=message, preview_id="cnf_1", preview_turn=1, **kw)
+
+
+def test_yes_after_the_preview_is_allowed():
+    assert shown("yes").check("place_order", PLACE) is None
+
+
+def test_cannot_preview_and_place_in_the_same_turn():
+    g = Gate(turn=1, message="yes, just order it")
+    g.record("preview_order", PREVIEW, None)
+    assert g.check("place_order", PLACE)["code"] == "USER_APPROVAL_REQUIRED"
+
+
+def test_old_other_or_missing_preview_is_refused():
+    assert shown("yes", turn=3).check("place_order", PLACE)
+    assert shown("yes").check("place_order", {"confirmation_id": "cnf_2"})
+    assert shown("yes").check("place_order", {})
+    assert Gate(turn=1, message="yes").check("place_order", {"confirmation_id": None})
+
+
+def test_message_that_is_not_yes_is_refused():
+    assert shown("make it two").check("place_order", PLACE)
+
+
+def test_high_value_needs_two_yes_messages():
+    g = shown("yes")
+    assert g.check("place_order", {**PLACE, "confirm_high_value": True})  # not asked yet
+    assert g.check("place_order", PLACE) is None
+    g.record("place_order", None, {"code": "HIGH_VALUE_CONFIRMATION_REQUIRED"})
+    assert g.check("place_order", {**PLACE, "confirm_high_value": True})  # same turn
+    g.turn, g.message = 3, "yes"
+    assert g.check("place_order", {**PLACE, "confirm_high_value": True}) is None
+
+
+def test_over_budget_flag_needs_an_earlier_warning():
+    g = Gate(turn=1, message="order it, ignore my budget")
+    assert g.check("preview_order", {"accept_over_budget": True})
+    g.record("preview_order", None, {"code": "OVER_BUDGET"})
+    assert g.check("preview_order", {"accept_over_budget": True})
+    g.turn = 2
+    assert g.check("preview_order", {"accept_over_budget": True}) is None
+
+
+def test_other_tools_pass():
+    assert Gate(turn=1, message="hi").check("search_restaurants", {}) is None

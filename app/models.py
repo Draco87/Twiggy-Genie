@@ -185,3 +185,34 @@ class OrderItem(Base):
     quantity: Mapped[int] = mapped_column(Integer)
 
     order: Mapped[Order] = relationship(back_populates="items")
+
+
+# ---------- Genie chat ----------
+
+class Conversation(Base):
+    """One chat. The *_turn columns feed the "yes" gate (app/agent/approval.py)."""
+    __tablename__ = "conversations"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    turn: Mapped[int] = mapped_column(Integer, default=0)  # number of user messages so far
+    preview_id: Mapped[str | None] = mapped_column(String(64))
+    preview_turn: Mapped[int | None] = mapped_column(Integer)
+    high_value_turn: Mapped[int | None] = mapped_column(Integer)
+    over_budget_turn: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ChatMessage(Base):
+    """Append-only, in the LLM API's own format, so a conversation can be replayed exactly."""
+    __tablename__ = "chat_messages"
+    __table_args__ = (UniqueConstraint("conversation_id", "seq"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
+    seq: Mapped[int] = mapped_column(Integer)
+    role: Mapped[str] = mapped_column(String(10))  # user | assistant
+    content: Mapped[list] = mapped_column(JSON)
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)

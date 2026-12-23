@@ -26,3 +26,14 @@ Two lines a day. Feeds the walkthrough answers.
 - `max_total` includes fee and tax and can only tighten the user's budget.
 - Exit test passed on the live site: full order through /mcp with only an eval token, every attack refused, and MCP Inspector connects and calls tools.
 - Render did not auto-deploy on push (its GitHub app probably lacks access to the repo); deployed by hand from the dashboard.
+
+## Thu 24 Dec (built on the evening of the 23rd)
+- LLM: Claude, through the official SDK with a hand-written loop, because the loop needs a code gate in front of `place_order`. Default model `claude-opus-5-6` at medium effort; both are environment variables, so Friday's evals can compare cheaper models.
+- Genie calls `/mcp` over HTTP with the user's own token. It has no private route to the services, so whatever holds for Genie holds for any other assistant.
+- Who decides "yes": code. `place_order` is refused unless the preview was shown in the turn just before and the latest message is a plain approval (English, Hindi or Hinglish, no change, question or number in it). An unclear message costs one more question; the other mistake would cost an unwanted order.
+- Ask or act: act when a sensible choice is possible (a dish, cuisine, meal, budget or taste is enough); ask one question only when the missing detail changes the order. "Something nice" asks; "something spicy under 300" acts.
+- The user's profile, cart and the time go into each message, not the system prompt, so history never changes and the prompt cache is shared by all users.
+- A reply runs in its own task: closing the tab mid-reply loses nothing. One reply at a time per user.
+- The live site is open to anyone, so AI calls stop after a daily limit (`LLM_DAILY_BUDGET_USD`, default $5).
+- Tests fake only Claude's network replies; the server, the MCP client and the SDK are real.
+- The built UI is committed, so Render needs only Python and no build setting had to change.

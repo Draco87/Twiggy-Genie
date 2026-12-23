@@ -18,7 +18,15 @@ pytest -q
 uvicorn app.main:app --reload --port 8000
 ```
 
-Open http://localhost:8000/health. It should report 120 restaurants and 3,000 dishes.
+Open http://localhost:8000 for the app. http://localhost:8000/health should report 120 restaurants and
+3,000 dishes.
+
+**Genie needs a Claude API key.** Copy `.env.example` to `.env` and set `LLM_API_KEY` (create one in the
+[Claude Console](https://platform.claude.com/)). Without it everything except the chat works. `LLM_MODEL`,
+`LLM_EFFORT` and `LLM_DAILY_BUDGET_USD` are optional.
+
+**Changing the web app:** the built UI in `web/dist` is committed, so running or deploying needs no Node.
+To edit it, run `npm ci` and `npm run dev` in `web/`, then `npm run build` before committing.
 
 Without `DATABASE_URL` the app uses a local SQLite file. To use Postgres, copy `.env.example`
 to `.env` and set `DATABASE_URL` to your Neon connection string. Tables are created and the
@@ -44,6 +52,18 @@ curl -X POST http://localhost:8000/api/eval/token \
 
 Each call creates a fresh user with that profile. Use the token as `Authorization: Bearer <token>`
 on the API and on the MCP endpoint. Swap in `https://twiggy-genie-bpf9.onrender.com` for the live site.
+
+## Genie
+
+Genie (`app/agent/`) is a tool-calling loop on the Claude API. It reaches Twiggy only through `/mcp`, with
+the user's own token, so it has no powers that another assistant lacks.
+
+- `POST /api/chat` with `{"message", "conversation_id"?}` streams server-sent events: `text`, `tool_start`,
+  `tool_end`, `preview`, `order`, `error`, `done` (with model calls, tool calls, cost and seconds).
+- `GET /api/chat/latest` returns the latest saved conversation as the same events.
+- **Nothing is ordered without a yes, in code.** `app/agent/approval.py` blocks `place_order` unless the
+  preview was shown in the turn just before and the user's latest message is a plain approval.
+- Each turn's messages are saved as they happen. Closing the tab mid-reply loses nothing.
 
 ## MCP server
 

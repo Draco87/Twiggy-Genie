@@ -3,10 +3,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from starlette.routing import Route
 
 from app.api import router as api_router
+from app.chat_api import router as chat_router
+from app.config import WEB_DIST
 from app.db import engine, get_session
 from app.errors import ServiceError
 from app.mcp_server import McpEndpoint
@@ -31,11 +34,14 @@ def create_app() -> FastAPI:
         async with mcp.run():
             yield
 
-    app = FastAPI(title="Twiggy", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="Twiggy", version="0.4.0", lifespan=lifespan)
     app.include_router(api_router)
+    app.include_router(chat_router)
     app.router.routes += [Route("/mcp", endpoint=mcp), Route("/mcp/", endpoint=mcp)]
     app.add_exception_handler(ServiceError, service_error_handler)
     app.add_api_route("/health", health)
+    if WEB_DIST.is_dir():  # last, so it only gets paths nothing else matched
+        app.mount("/", StaticFiles(directory=WEB_DIST, html=True))
     return app
 
 

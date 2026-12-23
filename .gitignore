@@ -7,7 +7,6 @@ __pycache__/
 venv/
 .pytest_cache/
 node_modules/
-web/dist/
 *.db
 *.sqlite
 eval_runs/*.tmp
