@@ -4,7 +4,9 @@ AI-first food ordering assistant with an MCP server, built for India AI Open, Ro
 
 Status: in progress. Plan and timeline in [docs/plan.md](docs/plan.md). Brief in [docs/brief.md](docs/brief.md).
 
-Live link, test-token steps and eval results will be added here.
+**Live:** https://twiggy-genie-bpf9.onrender.com ([health check](https://twiggy-genie-bpf9.onrender.com/health))
+
+Eval results will be added here.
 
 ## Run locally (Windows, PowerShell)
 

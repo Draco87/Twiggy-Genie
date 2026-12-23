@@ -17,3 +17,5 @@ Two lines a day. Feeds the walkthrough answers.
 ## Wed 23 Dec
 - Ran the suite on Neon Postgres in a temporary schema: 99 passed, no Postgres-only bugs. The 10 every-dish tests run on SQLite only, because they are slow over the network.
 - Concurrency test: 5 simultaneous place_order calls with one confirmation id create exactly 1 order; the other 4 get CONFIRMATION_USED.
+- Deployed to Render (Singapore) + Neon (Singapore): https://twiggy-genie-bpf9.onrender.com. Live order placed and cancelled with only an eval token; reused, fake and other-user confirmation ids refused.
+- "Spicy" means spice_level >= 3. The brief's example (Bengaluru, veg, no peanut, total under 300, 30 min) has 3 valid dishes at >= 3 in daytime hours and none at >= 4, even at 30 km/h. Kept travel speed at 20 km/h. The MCP tool description and agent must use >= 3, and an empty search should say which filter to relax.
