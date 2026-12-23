@@ -182,7 +182,7 @@ async def _try(client: httpx2.AsyncClient, model: str, messages: list[dict], too
     else:
         log.warning("%s stopped early: %s", model, status)
         stop = "cut_off"
-    return Reply(content, stop, cost_usd(model, interaction.get("usage") or {}))
+    return Reply(content, stop, cost_usd(model, interaction.get("usage") or {}), model)
 
 
 async def ask(client: httpx2.AsyncClient, messages: list[dict], tools: list[dict], emit: Emit) -> Reply:

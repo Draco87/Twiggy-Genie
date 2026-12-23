@@ -17,6 +17,7 @@ class Reply:
     content: list[dict]
     stop: str  # "end", "tools", or "cut_off": incomplete, so nothing in it may run
     cost_usd: float
+    model: str = ""
 
 
 class TurnFailed(Exception):

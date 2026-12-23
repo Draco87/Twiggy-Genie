@@ -39,7 +39,7 @@ async def run_turn(user_id: str, token: str, conversation_id: str | None, text: 
     """Answer one user message. Every step is saved before the next, so a crash loses nothing."""
     ai = llm.provider()
     started = time.monotonic()
-    cost, steps, calls = 0.0, 0, 0
+    cost, steps, calls, models = 0.0, 0, 0, []
     conversation_id, gate, messages = await run_in_threadpool(store.start_turn, user_id, conversation_id, text)
     emit({"type": "conversation", "id": conversation_id})
 
@@ -60,6 +60,7 @@ async def run_turn(user_id: str, token: str, conversation_id: str | None, text: 
                 raise TurnFailed("TOO_MANY_STEPS", "That took too many steps. Try a simpler request.")
             reply = await ai.ask(client, messages, tools, emit)
             cost += reply.cost_usd
+            models.append(reply.model)
             if reply.stop == "cut_off":  # so run and keep none of it
                 await save([{"role": "assistant", "content": [
                     {"type": "text", "text": "Sorry, I could not finish that reply."}]}], reply.cost_usd)
@@ -82,4 +83,4 @@ async def run_turn(user_id: str, token: str, conversation_id: str | None, text: 
             await save([assistant, {"role": "user", "content": results}], reply.cost_usd)
 
     emit({"type": "done", "model_calls": steps, "tool_calls": calls, "cost_usd": round(cost, 5),
-          "seconds": round(time.monotonic() - started, 1)})
+          "seconds": round(time.monotonic() - started, 1), "models": models})

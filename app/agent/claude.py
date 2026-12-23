@@ -90,4 +90,4 @@ async def ask(client: anthropic.AsyncAnthropic, messages: list[dict], tools: lis
     stop = {"end_turn": "end", "tool_use": "tools"}.get(message.stop_reason, "cut_off")
     if stop == "cut_off":
         log.warning("stopped early: %s", message.stop_reason)
-    return Reply(keep(message), stop, cost_usd(message))
+    return Reply(keep(message), stop, cost_usd(message), message.model)
