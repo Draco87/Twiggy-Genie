@@ -24,3 +24,5 @@ Two lines a day. Feeds the walkthrough answers.
 - `confirm_high_value=true` counts only after place_order has refused that id once, so an agent cannot skip the second question. Limit: the server still cannot prove a human said yes inside someone else's assistant.
 - Cart changes, preview and place lock the user row, because agents send tool calls in parallel.
 - `max_total` includes fee and tax and can only tighten the user's budget.
+- Exit test passed on the live site: full order through /mcp with only an eval token, every attack refused, and MCP Inspector connects and calls tools.
+- Render did not auto-deploy on push (its GitHub app probably lacks access to the repo); deployed by hand from the dashboard.

@@ -72,6 +72,9 @@ claude mcp add --transport http twiggy https://twiggy-genie-bpf9.onrender.com/mc
 **Connect MCP Inspector:** run `npx @modelcontextprotocol/inspector`, choose *Streamable HTTP*, enter the
 URL above, and add the `Authorization` header with value `Bearer YOUR_TOKEN`.
 
+**Check a deployed server:** `python scripts/live_check.py [URL]` places an order through the live MCP server and
+tries to break it (forged, stolen, stale and repeated confirmation ids; diet, allergen and injection traps).
+
 ## REST API
 
 | Method | Path | What it does |
