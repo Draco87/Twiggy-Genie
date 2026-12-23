@@ -19,3 +19,8 @@ Two lines a day. Feeds the walkthrough answers.
 - Concurrency test: 5 simultaneous place_order calls with one confirmation id create exactly 1 order; the other 4 get CONFIRMATION_USED.
 - Deployed to Render (Singapore) + Neon (Singapore): https://twiggy-genie-bpf9.onrender.com. Live order placed and cancelled with only an eval token; reused, fake and other-user confirmation ids refused.
 - "Spicy" means spice_level >= 3. The brief's example (Bengaluru, veg, no peanut, total under 300, 30 min) has 3 valid dishes at >= 3 in daytime hours and none at >= 4, even at 30 km/h. Kept travel speed at 20 km/h. The MCP tool description and agent must use >= 3, and an empty search should say which filter to relax.
+- MCP server is stateless: every request carries its token, so a sleeping or restarted host loses nothing.
+- The MCP SDK accepts only localhost Host headers by default (DNS-rebinding protection). Turned off because every request needs a secret bearer token; left on, the live site would have rejected everyone.
+- `confirm_high_value=true` counts only after place_order has refused that id once, so an agent cannot skip the second question. Limit: the server still cannot prove a human said yes inside someone else's assistant.
+- Cart changes, preview and place lock the user row, because agents send tool calls in parallel.
+- `max_total` includes fee and tax and can only tighten the user's budget.

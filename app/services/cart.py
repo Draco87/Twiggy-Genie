@@ -14,8 +14,12 @@ from app.services.auth import delivery_location
 MAX_QTY_PER_ITEM = 50
 
 
-def get_cart(session: Session, user: User) -> Cart:
-    cart = session.scalar(select(Cart).where(Cart.user_id == user.id))
+def get_cart(session: Session, user: User, lock: bool = False) -> Cart:
+    """lock=True queues this user's changes: agents often send several tool calls at once."""
+    cart = None if lock else session.scalar(select(Cart).where(Cart.user_id == user.id))
+    if not cart:
+        session.execute(select(User.id).where(User.id == user.id).with_for_update())
+        cart = session.scalar(select(Cart).where(Cart.user_id == user.id))
     if not cart:
         cart = Cart(user_id=user.id, version=0)
         session.add(cart)
@@ -108,7 +112,7 @@ def add_to_cart(session: Session, user: User, dish_id: str, quantity: int = 1,
         raise ServiceError("INVALID_QUANTITY", "Quantity must be a whole number of at least 1.",
                            "Retry with quantity ≥ 1, or set_quantity=true with 0 to remove.", 422)
 
-    cart = get_cart(session, user)
+    cart = get_cart(session, user, lock=True)
     existing = next((i for i in cart.items if i.dish_id == dish.id), None)
     if set_quantity and quantity == 0:
         if existing:
@@ -154,7 +158,7 @@ def remove_from_cart(session: Session, user: User, dish_id: str) -> dict:
 
 
 def clear_cart(session: Session, user: User) -> dict:
-    cart = get_cart(session, user)
+    cart = get_cart(session, user, lock=True)
     cart.items.clear()
     _touch(session, cart)
     session.commit()

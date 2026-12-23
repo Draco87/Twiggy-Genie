@@ -5,7 +5,7 @@ Run by hand with:  python -m app.seed
 """
 import json
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.config import DATA_DIR
@@ -54,6 +54,10 @@ def counts(session: Session) -> dict[str, int]:
 
 def init_db() -> dict[str, int]:
     Base.metadata.create_all(engine)
+    if engine.dialect.name == "postgresql":  # create_all never alters a table that already exists
+        with engine.begin() as c:
+            c.execute(text("ALTER TABLE confirmations ADD COLUMN IF NOT EXISTS "
+                           "high_value_asked_at TIMESTAMPTZ"))
     with SessionLocal() as session:
         return seed(session)
 

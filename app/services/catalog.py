@@ -36,6 +36,7 @@ def _dish_view(d: Dish, travel: int) -> dict:
         "dish_id": d.id,
         "name": d.name,
         "price": d.price,
+        "total_for_one": rules.price(d.price)["total"],
         "veg_type": d.veg_type,
         "jain_friendly": d.jain_friendly,
         "spice_level": d.spice_level,
@@ -55,36 +56,18 @@ def _user_can_eat(user: User, d: Dish, extra_allergens: list[str] | None = None)
     return True, None
 
 
-def search_restaurants(
-    session: Session,
-    user: User,
-    query: str | None = None,
-    cuisine: str | None = None,
-    max_price: int | None = None,
-    min_rating: float | None = None,
-    max_eta_minutes: int | None = None,
-    min_spice: int | None = None,
-    max_spice: int | None = None,
-    exclude_allergens: list[str] | None = None,
-    include_closed: bool = False,
-    limit: int = 10,
-) -> dict:
-    """Restaurants in the user's city with the dishes this user may eat that match the filters."""
-    now = clock.now()
+def _collect(restaurants: list[Restaurant], user: User, now, f: dict) -> tuple[list[dict], dict]:
+    """Apply filters `f` to restaurants already loaded. Diet and allergens are not in `f`: they always apply."""
     ulat, ulng = delivery_location(user)
-    words = _query_words(query)
-    restaurants = session.scalars(
-        select(Restaurant).where(Restaurant.city == user.city).options(selectinload(Restaurant.dishes))
-    ).all()
-
-    results, hidden = [], {"diet": 0, "allergen": 0}
+    words = _query_words(f["query"])
+    found, hidden = [], {"diet": 0, "allergen": 0}
     for r in restaurants:
         open_now = rules.is_open_now(r.is_open, r.open_hours, now)
-        if not open_now and not include_closed:
+        if not open_now and not f["include_closed"]:
             continue
-        if cuisine and cuisine.lower() not in r.cuisine.lower():
+        if f["cuisine"] and f["cuisine"].strip().lower() not in r.cuisine.lower():
             continue
-        if min_rating is not None and r.rating < min_rating:
+        if f["min_rating"] is not None and r.rating < f["min_rating"]:
             continue
         km = rules.haversine_km(ulat, ulng, r.lat, r.lng)
         travel = rules.travel_minutes(km)
@@ -96,47 +79,105 @@ def search_restaurants(
             score = sum(w in d.name.lower() for w in words) + restaurant_hit
             if words and score == 0:
                 continue
-            ok, why = _user_can_eat(user, d, exclude_allergens)
+            ok, why = _user_can_eat(user, d, f["exclude_allergens"])
             if not ok:
                 hidden[why] += 1
                 continue
-            if max_price is not None and d.price > max_price:
+            if f["veg_only"] and d.veg_type != "veg":
                 continue
-            if min_spice is not None and d.spice_level < min_spice:
+            if f["max_price"] is not None and d.price > f["max_price"]:
                 continue
-            if max_spice is not None and d.spice_level > max_spice:
+            if f["max_total"] is not None and rules.price(d.price)["total"] > f["max_total"]:
                 continue
-            if max_eta_minutes is not None and d.prep_minutes + travel > max_eta_minutes:
+            if f["min_spice"] is not None and d.spice_level < f["min_spice"]:
+                continue
+            if f["max_spice"] is not None and d.spice_level > f["max_spice"]:
+                continue
+            if f["max_eta_minutes"] is not None and d.prep_minutes + travel > f["max_eta_minutes"]:
                 continue
             matches.append((score, d))
-        if not matches:
-            continue
-        matches.sort(key=lambda sd: (-sd[0], -sd[1].rating, sd[1].price))
-        results.append({
-            "restaurant_id": r.id,
-            "name": r.name,
-            "cuisine": r.cuisine,
-            "rating": r.rating,
-            "price_band": r.price_band,
-            "open_hours": r.open_hours,
-            "is_open_now": open_now,
-            "distance_km": round(km, 1),
-            "travel_minutes": travel,
-            "fastest_eta_minutes": min(d.prep_minutes for _, d in matches) + travel,
-            "matching_dishes": [_dish_view(d, travel) for _, d in matches[:5]],
-            "_score": matches[0][0],
-        })
+        if matches:
+            matches.sort(key=lambda sd: (-sd[0], -sd[1].rating, sd[1].price))
+            found.append({"r": r, "km": km, "travel": travel, "open": open_now, "matches": matches})
+    found.sort(key=lambda x: (-x["matches"][0][0], -x["r"].rating,
+                              min(d.prep_minutes for _, d in x["matches"]) + x["travel"]))
+    return found, hidden
 
-    results.sort(key=lambda x: (-x["_score"], -x["rating"], x["fastest_eta_minutes"]))
-    for x in results:
-        del x["_score"]
+
+def _relaxations(restaurants: list[Restaurant], user: User, now, f: dict) -> list[dict]:
+    """For an empty search: which single filter, if relaxed, gives results, and the nearest value that works."""
+    nearest = {
+        "max_price": lambda d, x: d.price,
+        "max_total": lambda d, x: rules.price(d.price)["total"],
+        "max_eta_minutes": lambda d, x: d.prep_minutes + x["travel"],
+        "max_spice": lambda d, x: d.spice_level,
+        "min_spice": lambda d, x: d.spice_level,
+        "min_rating": lambda d, x: x["r"].rating,
+    }
+    out = []
+    for name in (*nearest, "query", "cuisine"):
+        if f[name] is None:
+            continue
+        found, _ = _collect(restaurants, user, now, {**f, name: None})
+        if not found:
+            continue
+        hint = {"filter": name, "current": f[name],
+                "dishes_if_removed": sum(len(x["matches"]) for x in found)}
+        if name in nearest:
+            values = [nearest[name](d, x) for x in found for _, d in x["matches"]]
+            hint["nearest_value_that_works"] = (max if name.startswith("min_") else min)(values)
+        out.append(hint)
+    return out
+
+
+def search_restaurants(
+    session: Session,
+    user: User,
+    query: str | None = None,
+    cuisine: str | None = None,
+    veg_only: bool = False,
+    max_price: int | None = None,
+    max_total: int | None = None,
+    min_rating: float | None = None,
+    max_eta_minutes: int | None = None,
+    min_spice: int | None = None,
+    max_spice: int | None = None,
+    exclude_allergens: list[str] | None = None,
+    include_closed: bool = False,
+    limit: int = 10,
+) -> dict:
+    """Restaurants in the user's city with the dishes this user may eat that match the filters."""
+    now = clock.now()
+    f = {"query": query or None, "cuisine": cuisine or None, "max_price": max_price,
+         "max_total": max_total, "min_rating": min_rating, "max_eta_minutes": max_eta_minutes,
+         "min_spice": min_spice, "max_spice": max_spice, "exclude_allergens": exclude_allergens,
+         "include_closed": include_closed, "veg_only": veg_only}
+    restaurants = session.scalars(
+        select(Restaurant).where(Restaurant.city == user.city).options(selectinload(Restaurant.dishes))
+    ).all()
+    found, hidden = _collect(restaurants, user, now, f)
+    results = [{
+        "restaurant_id": x["r"].id,
+        "name": x["r"].name,
+        "cuisine": x["r"].cuisine,
+        "rating": x["r"].rating,
+        "price_band": x["r"].price_band,
+        "open_hours": x["r"].open_hours,
+        "is_open_now": x["open"],
+        "distance_km": round(x["km"], 1),
+        "travel_minutes": x["travel"],
+        "fastest_eta_minutes": min(d.prep_minutes for _, d in x["matches"]) + x["travel"],
+        "matching_dishes": [_dish_view(d, x["travel"]) for _, d in x["matches"][:5]],
+    } for x in found[:max(1, min(limit, 20))]]
+
     return {
         "city": user.city,
-        "applied": {"diet": user.diet, "allergens": user.allergens,
+        "applied": {"diet": user.diet, "allergens": user.allergens or [],
                     "extra_excluded_allergens": exclude_allergens or []},
-        "results": results[:max(1, min(limit, 20))],
+        "results": results,
         "hidden_for_safety": {"by_diet": hidden["diet"], "by_allergen": hidden["allergen"]},
-        "note": "Descriptions are omitted from search. Prices exclude ₹30 delivery and 5% tax.",
+        "relax_suggestions": [] if results else _relaxations(restaurants, user, now, f),
+        "note": f"price is the menu price; total_for_one adds the ₹{rules.DELIVERY_FEE} delivery fee and 5% tax.",
     }
 
 

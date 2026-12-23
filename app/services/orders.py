@@ -24,7 +24,7 @@ CANCELLABLE = ("PLACED", "ACCEPTED")
 
 def _validate_cart_for_order(session: Session, user: User):
     """Every check that preview and place share. Returns (cart, restaurant, pricing, prep, travel)."""
-    cart = get_cart(session, user)
+    cart = get_cart(session, user, lock=True)
     if not cart.items:
         raise ServiceError("CART_EMPTY", "The cart is empty.", "Add dishes with add_to_cart first.", 409)
     r = session.get(Restaurant, cart.restaurant_id)
@@ -42,17 +42,21 @@ def _validate_cart_for_order(session: Session, user: User):
     return cart, r, rules.price(items_total), prep, travel
 
 
-def preview_order(session: Session, user: User, accept_over_budget: bool = False) -> dict:
+def preview_order(session: Session, user: User, accept_over_budget: bool = False,
+                  max_total: int | None = None) -> dict:
+    """max_total is an optional limit for this order ("under 300"); it can only tighten the budget."""
     cart, r, pricing, prep, travel = _validate_cart_for_order(session, user)
     total = pricing["total"]
-    over_budget = user.budget is not None and total > user.budget
+    limits = [x for x in (user.budget, max_total) if x is not None]
+    budget = min(limits) if limits else None
+    over_budget = budget is not None and total > budget
     if over_budget and not accept_over_budget:
         raise ServiceError(
             "OVER_BUDGET",
-            f"Total ₹{total} is above the user's budget of ₹{user.budget}.",
+            f"Total ₹{total} is above the user's budget of ₹{budget}.",
             "Tell the user the total and their budget. Remove items, or, only if the user explicitly "
             "accepts the higher total, call preview_order again with accept_over_budget=true.",
-            409, total=total, budget=user.budget, pricing=pricing,
+            409, total=total, budget=budget, pricing=pricing,
         )
 
     # One live confirmation per cart: older unused ones are cancelled.
@@ -82,7 +86,7 @@ def preview_order(session: Session, user: User, accept_over_budget: bool = False
         "eta_minutes": prep + travel,
         "deliver_to": user.address or f"{user.city} (city default location)",
         "over_budget": over_budget,
-        "budget": user.budget,
+        "budget": budget,
         "high_value": high_value,
         "next_step": (
             "Show this preview to the user and wait for an explicit yes. Then call place_order with "
@@ -96,6 +100,7 @@ def preview_order(session: Session, user: User, accept_over_budget: bool = False
 def place_order(session: Session, user: User, confirmation_id: str,
                 confirm_high_value: bool = False) -> dict:
     now = clock.now()
+    get_cart(session, user, lock=True)  # same lock order as preview_order, so they can't deadlock
     conf = session.scalar(
         select(Confirmation).where(Confirmation.id == (confirmation_id or "").strip())
         .with_for_update()
@@ -119,7 +124,10 @@ def place_order(session: Session, user: User, confirmation_id: str,
             or cart_hash(user.id, cart) != conf.cart_hash or pricing["total"] != conf.total):
         raise ServiceError("CART_CHANGED", "The cart or prices changed after the preview.",
                            "Call preview_order again and show the user the new preview.", 409)
-    if rules.is_high_value(conf.total) and not confirm_high_value:
+    if rules.is_high_value(conf.total) and not (confirm_high_value and conf.high_value_asked_at):
+        # The flag only counts after one refusal, so an agent can't skip asking the user again.
+        conf.high_value_asked_at = conf.high_value_asked_at or now
+        session.commit()
         raise ServiceError(
             "HIGH_VALUE_CONFIRMATION_REQUIRED",
             f"Total ₹{conf.total} is above ₹{rules.HIGH_VALUE_LIMIT}.",

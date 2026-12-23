@@ -14,6 +14,7 @@ Dataset (do not modify, ids are used by hidden tests): `data/`.
 Exactly these 8 names (hidden tests call them): `search_restaurants`, `get_menu`, `add_to_cart`,
 `view_cart`, `preview_order` (returns a confirmation id), `place_order` (requires that id),
 `track_order`, `cancel_order`. Typed input and output schemas. Bearer token per user; 401 without one.
+Code: `app/mcp_server.py`; tests over real HTTP: `tests/test_mcp.py`.
 Each tool is a thin wrapper over a service function. No business rules in tool code or prompts.
 
 ## Required HTTP contract

@@ -219,6 +219,37 @@ def test_search_filters(client):
             assert d["eta_minutes"] == d["prep_minutes"] + res["travel_minutes"]
 
 
+def test_brief_example_has_answers_with_spicy_as_3_plus(client):
+    tok = token(client, allergens=["peanut"], budget=500)
+    ask = {"max_total": 300, "max_eta_minutes": 30}
+    good = client.get("/api/restaurants", headers=h(tok), params={**ask, "min_spice": 3}).json()
+    dishes = [d for r in good["results"] for d in r["matching_dishes"]]
+    assert dishes and good["relax_suggestions"] == []
+    assert all(d["total_for_one"] <= 300 and d["eta_minutes"] <= 30 for d in dishes)
+
+
+def test_empty_search_says_what_to_relax(client):
+    tok = token(client, allergens=["peanut"], budget=500)
+    ask = {"max_total": 300, "max_eta_minutes": 30, "min_spice": 4}
+    body = client.get("/api/restaurants", headers=h(tok), params=ask).json()
+    assert body["results"] == []
+    hints = {x["filter"]: x for x in body["relax_suggestions"]}
+    assert hints["min_spice"]["nearest_value_that_works"] == 3
+    for name, hint in hints.items():  # every suggested value must really work
+        fixed = {**ask, name: hint["nearest_value_that_works"]}
+        assert client.get("/api/restaurants", headers=h(tok), params=fixed).json()["results"], name
+
+
+def test_per_order_limit_can_only_tighten_the_budget(client):
+    tok = token(client, budget=1000)
+    add(client, tok, "D0001")  # total 390
+    assert err(preview(client, tok, max_total=300)) == "OVER_BUDGET"
+    assert preview(client, tok, max_total=400).status_code == 200
+    tok = token(client, budget=200)
+    add(client, tok, "D0001")
+    assert err(preview(client, tok, max_total=5000)) == "OVER_BUDGET"
+
+
 def test_search_reports_dishes_hidden_for_safety(client):
     tok = token(client, diet="nonveg", allergens=["shellfish"], city="Chennai")
     body = client.get("/api/restaurants", headers=h(tok), params={"q": "prawn curry"}).json()
@@ -351,6 +382,15 @@ def test_simultaneous_place_creates_exactly_one_order(client):
     assert len(client.get("/api/orders", headers=h(tok)).json()) == 1
 
 
+@pytest.mark.skipif(engine.dialect.name == "sqlite", reason="needs real concurrent transactions")
+def test_simultaneous_adds_all_count(client):
+    tok = token(client, budget=None)
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        replies = list(pool.map(lambda _: add(client, tok, "D0001"), range(5)))
+    assert [r.status_code for r in replies] == [200] * 5
+    assert client.get("/api/cart", headers=h(tok)).json()["items"][0]["quantity"] == 5
+
+
 # ---------- budget and high value ----------
 
 def test_over_budget_needs_explicit_acceptance(client):
@@ -368,7 +408,7 @@ def test_above_2000_asks_again(client):
     add(client, tok, "D0001", 6)  # 6 × 343 = 2058 + fee + tax
     p = preview(client, tok).json()
     assert p["high_value"] is True and p["pricing"]["total"] > 2000
-    r = place(client, tok, p["confirmation_id"])
+    r = place(client, tok, p["confirmation_id"], confirm_high_value=True)  # can't skip the question
     assert r.status_code == 409 and err(r) == "HIGH_VALUE_CONFIRMATION_REQUIRED"
     r = place(client, tok, p["confirmation_id"], confirm_high_value=True)  # id not consumed by the refusal
     assert r.status_code == 201 and r.json()["pricing"]["total"] == p["pricing"]["total"]

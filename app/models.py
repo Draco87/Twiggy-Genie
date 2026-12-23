@@ -145,6 +145,8 @@ class Confirmation(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Set when place_order refuses a total above ₹2,000; confirm_high_value counts only after that.
+    high_value_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Order(Base):

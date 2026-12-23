@@ -43,7 +43,34 @@ curl -X POST http://localhost:8000/api/eval/token \
 ```
 
 Each call creates a fresh user with that profile. Use the token as `Authorization: Bearer <token>`
-on the API, and (from Wed) on the MCP endpoint at `/mcp`.
+on the API and on the MCP endpoint. Swap in `https://twiggy-genie-bpf9.onrender.com` for the live site.
+
+## MCP server
+
+Endpoint: `https://twiggy-genie-bpf9.onrender.com/mcp` (Streamable HTTP, stateless). Every request needs
+`Authorization: Bearer <token>`; without a valid token it returns 401.
+
+| Tool | What it does |
+|---|---|
+| `search_restaurants` | Open restaurants in the user's city with dishes they can safely eat; says what to relax if empty |
+| `get_menu` | Safe dishes at one restaurant; description filtered and marked untrusted |
+| `add_to_cart` | Add a dish, set its quantity (`set_quantity`), remove it (0), or switch restaurant (`replace_cart`) |
+| `view_cart` | Items, fee, tax, total, ETA |
+| `preview_order` | Checks everything and returns a `confirmation_id` (single use, 10 minutes, this exact cart) |
+| `place_order` | Needs that `confirmation_id`; above ₹2,000 it always asks again first |
+| `track_order` | Status and ETA; latest order if no id |
+| `cancel_order` | Only while PLACED or ACCEPTED |
+
+Refusals come back as tool errors containing JSON: `{"code", "reason", "next_step"}`.
+
+**Connect Claude Code**
+
+```bash
+claude mcp add --transport http twiggy https://twiggy-genie-bpf9.onrender.com/mcp --header "Authorization: Bearer YOUR_TOKEN"
+```
+
+**Connect MCP Inspector:** run `npx @modelcontextprotocol/inspector`, choose *Streamable HTTP*, enter the
+URL above, and add the `Authorization` header with value `Bearer YOUR_TOKEN`.
 
 ## REST API
 
@@ -52,12 +79,12 @@ on the API, and (from Wed) on the MCP endpoint at `/mcp`.
 | POST | `/api/eval/token` | Fresh test user + bearer token (no login) |
 | POST | `/api/auth/signup`, `/api/auth/login` | Account sign-up and login → token |
 | GET/PUT | `/api/profile` | Diet, allergens, city, address, budget |
-| GET | `/api/restaurants?q=&cuisine=&max_price=&min_rating=&max_eta_minutes=&min_spice=&max_spice=` | Search in the user's city, diet and allergens always applied |
+| GET | `/api/restaurants?q=&cuisine=&veg_only=&max_price=&max_total=&min_rating=&max_eta_minutes=&min_spice=&max_spice=` | Search in the user's city, diet and allergens always applied |
 | GET | `/api/restaurants/{id}/menu` | Menu the user may eat; description sanitised and marked untrusted |
 | GET/DELETE | `/api/cart` | View or clear the cart |
 | POST | `/api/cart/items` | `{dish_id, quantity, set_quantity, replace_cart}` |
 | DELETE | `/api/cart/items/{dish_id}` | Remove one dish |
-| POST | `/api/orders/preview` | Preview + confirmation id (`accept_over_budget` if over budget) |
+| POST | `/api/orders/preview` | Preview + confirmation id (`accept_over_budget` if over budget, `max_total` for a per-order limit) |
 | POST | `/api/orders` | Place: `{confirmation_id, confirm_high_value}` |
 | GET | `/api/orders`, `/api/orders/{id}` | List / track |
 | POST | `/api/orders/{id}/cancel` | Cancel while PLACED or ACCEPTED |

@@ -103,15 +103,16 @@ def put_profile(body: ProfileUpdate, user: CurrentUser, session: DB) -> dict:
 @router.get("/restaurants")
 def search(
     user: CurrentUser, session: DB,
-    q: str | None = None, cuisine: str | None = None,
-    max_price: int | None = Query(None, ge=0), min_rating: float | None = Query(None, ge=0, le=5),
+    q: str | None = None, cuisine: str | None = None, veg_only: bool = False,
+    max_price: int | None = Query(None, ge=0), max_total: int | None = Query(None, ge=0),
+    min_rating: float | None = Query(None, ge=0, le=5),
     max_eta_minutes: int | None = Query(None, ge=1),
     min_spice: int | None = Query(None, ge=1, le=5), max_spice: int | None = Query(None, ge=1, le=5),
     exclude_allergens: Annotated[list[str] | None, Query()] = None,
     include_closed: bool = False, limit: int = Query(10, ge=1, le=20),
 ) -> dict:
     return catalog.search_restaurants(
-        session, user, query=q, cuisine=cuisine, max_price=max_price, min_rating=min_rating,
+        session, user, query=q, cuisine=cuisine, veg_only=veg_only, max_price=max_price, max_total=max_total, min_rating=min_rating,
         max_eta_minutes=max_eta_minutes, min_spice=min_spice, max_spice=max_spice,
         exclude_allergens=exclude_allergens, include_closed=include_closed, limit=limit,
     )
@@ -155,6 +156,7 @@ def clear(user: CurrentUser, session: DB) -> dict:
 
 class PreviewBody(BaseModel):
     accept_over_budget: bool = False
+    max_total: int | None = Field(None, ge=1)
 
 
 class PlaceBody(BaseModel):
@@ -164,7 +166,7 @@ class PlaceBody(BaseModel):
 
 @router.post("/orders/preview")
 def preview(user: CurrentUser, session: DB, body: PreviewBody | None = None) -> dict:
-    return orders.preview_order(session, user, (body or PreviewBody()).accept_over_budget)
+    return orders.preview_order(session, user, **(body or PreviewBody()).model_dump())
 
 
 @router.post("/orders", status_code=201)
