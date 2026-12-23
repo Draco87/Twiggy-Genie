@@ -83,6 +83,7 @@ class SearchOut(BaseModel):
     applied: AppliedOut
     results: list[RestaurantOut]
     hidden_for_safety: HiddenOut = Field(description="Matching dishes withheld for diet or allergens")
+    match_note: str | None = Field(description="Set when nothing, or only part of the query, matched")
     relax_suggestions: list[RelaxOut] = Field(description="Only when results is empty")
     note: str
 

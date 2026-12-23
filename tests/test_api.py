@@ -462,3 +462,23 @@ def test_cancel_only_before_preparing(client):
 
 def test_empty_cart_preview(client):
     assert err(preview(client, token(client))) == "CART_EMPTY"
+
+
+def test_search_says_plainly_when_nothing_or_only_part_matches(client):
+    """Eval run 1, intent 34: an empty list with no reason made Genie search until it gave up."""
+    clock.set_now(datetime(2026, 12, 24, 19, 30, tzinfo=IST))
+    def search(city, diet="nonveg", allergens=(), **params):
+        token = client.post("/api/eval/token", json={"diet": diet, "allergens": list(allergens), "city": city,
+                                                     "budget": None}).json()["token"]
+        return client.get("/api/restaurants", params=params, headers={"Authorization": f"Bearer {token}"}).json()
+
+    none = search("Hyderabad", "veg", ["tree_nut"], q="dessert", max_total=150)
+    assert none["results"] == [] and "Nothing open in Hyderabad" in none["match_note"]
+    assert "Desserts" not in none["match_note"] and "South Indian" in none["match_note"]
+    part = search("Delhi", q="chicken biryani")
+    assert part["results"] and "only part" in part["match_note"]
+    assert search("Hyderabad", q="chicken biryani")["match_note"] is None
+    assert search("Bengaluru", q="something sweet")["match_note"] is None
+    assert search("Bengaluru")["match_note"] is None
+    assert search("Hyderabad", q="Spice House 64")["match_note"] is None
+    assert search("Hyderabad", q="Spice House")["match_note"] is None

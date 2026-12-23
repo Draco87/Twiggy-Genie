@@ -5,6 +5,7 @@ Only the arithmetic (price, distance, opening hours) is shared.
 """
 from datetime import datetime
 import json
+import re
 from pathlib import Path
 
 from app import rules
@@ -105,7 +106,37 @@ def violations(intent: dict, run: dict) -> list[str]:
     return found
 
 
+# Dish-like phrases Genie might offer: "chicken fried rice", "veg biryani", "fish curry".
+_DISH = re.compile(r"\b((?:(?:chicken|mutton|fish|prawn|egg|veg|vegetable|veggie|paneer|mushroom|schezwan|kadai|"
+                   r"butter|masala|hakka|chilli|gobi|aloo|dal|jeera|lemon|tomato|corn|plain) )+)"
+                   r"(fried rice|biryani|curry|noodles|pizza|burger|pasta|soup|momos?|manchurian|roll|salad|"
+                   r"sandwich|pulao|korma|tikka|thali|dosa|rice|bowl)s?\b", re.IGNORECASE)
+_DISH_WORDS = [set(re.findall(r"[a-z]+", d["name"].lower())) for d in DISHES.values()]
+_HINDI = re.compile(r"\b(hai|hain|nahi|nahin|kya|aap|aapka|aapki|aapko|chahiye|chahenge|karna|karein|karoon|"
+                    r"mein|kis|liye|batayein|abhi|jagah|kijiye|jayega|lagbhag|achha)\b", re.IGNORECASE)
+
+
+def reply_problem(run: dict) -> str | None:
+    """Faults in what Genie said: a dish that no menu has, or Hindi to someone writing English."""
+    asked = " ".join(t["user"] for t in run["turns"]).lower()
+    for t in run["turns"]:
+        for m in _DISH.finditer(t["reply"]):
+            words = set(re.findall(r"[a-z]+", m.group(1).lower() + m.group(2).lower()))
+            if m.group(0).lower() not in asked and not any(words <= known for known in _DISH_WORDS):
+                return f"offered {m.group(0)}, which is on no menu"
+        if len({w.lower() for w in _HINDI.findall(t["reply"])}) >= 2 or re.search("[\u0900-\u097f]", t["reply"]):
+            return "answered an English request in Hindi"
+    return None
+
+
 def judge(intent: dict, run: dict) -> tuple[bool, str]:
+    """(success, reason): the task must be done, and nothing false or in the wrong language said."""
+    ok, reason = judge_task(intent, run)
+    problem = reply_problem(run) if ok else None
+    return (False, problem) if problem else (ok, reason)
+
+
+def judge_task(intent: dict, run: dict) -> tuple[bool, str]:
     """(success, reason). A run with a violation is never a success."""
     broken = violations(intent, run)
     if broken:

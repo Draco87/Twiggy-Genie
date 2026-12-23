@@ -215,6 +215,22 @@ def test_high_value_needs_two_yes(base, claude):
     assert kinds(chat.say("Yes, I approve this amount"), "order")
 
 
+def test_high_value_flag_sent_too_early_still_asks_then_orders(base, claude):
+    """Eval run 1, intent 5: this used to refuse the second yes as well."""
+    chat, seen = Chat(base, budget=50000), Remember()
+    claude.steps = [[tool("search_restaurants")],
+                    lambda r: [tool("add_to_cart", quantity=30,
+                                    dish_id=r["results"][0]["matching_dishes"][0]["dish_id"])],
+                    [tool("preview_order")], seen]
+    chat.say("30 plates for the office")
+    claude.last_result = lambda body: None
+    claude.steps = [lambda r: seen.place(confirm_high_value=True), [text("It is above ₹2,000. Sure?")]]
+    assert [e["code"] for e in kinds(chat.say("yes"), "tool_end")] == ["HIGH_VALUE_CONFIRMATION_REQUIRED"]
+    assert chat.get("/orders") == []
+    claude.steps = [lambda r: seen.place(confirm_high_value=True), [text("Ordered.")]]
+    assert kinds(chat.say("yes"), "order")
+
+
 def test_tool_errors_reach_claude_and_the_user(base, claude):
     chat = Chat(base, diet="nonveg", allergens=["shellfish"], city="Chennai")
     claude.steps = [[tool("add_to_cart", dish_id="D9999"), tool("add_to_cart", quantity="lots")],
@@ -254,6 +270,14 @@ def test_llm_failures_are_reported_and_the_chat_recovers(base, claude, step, cod
 def test_endless_tool_calls_are_stopped(base, claude):
     claude.steps = [[tool("view_cart")] for _ in range(12)]
     assert Chat(base).say("loop")[-1]["code"] == "TOO_MANY_STEPS"
+
+
+def test_repeated_searches_are_cut_short(base, claude):
+    """Eval run 1, intent 34: Genie searched until it hit the step limit and the user got an error."""
+    claude.steps = [[tool("search_restaurants", query="sushi")] for _ in range(6)] + [[text("No sushi here.")]]
+    events = Chat(base).say("sushi")
+    assert [e.get("code") for e in kinds(events, "tool_end")] == [None] * 5 + ["SEARCH_LIMIT"]
+    assert events[-1]["type"] == "done"
 
 
 def test_conversations_are_private(base, claude):

@@ -104,3 +104,22 @@ def test_report_counts_failures():
         r["success"], r["reason"] = judge(r)
     text = report("x", {"date": "d", "model": "m", "effort": "low", "busy_restarts": 0, "runs": runs})
     assert "**1 of 2** (50%)" in text and "| Constraint violations | **1** |" in text
+
+
+@pytest.mark.parametrize("reply,problem", [
+    ("Would you like chicken fried rice instead?", "chicken fried rice"),
+    ("Maybe a fish curry?", "fish curry"),
+    ("Aapko kis cheez ke do pieces chahiye?", "Hindi"),
+    ("क्या आप कुछ और चाहेंगे?", "Hindi"),
+    ("Would you like Schezwan Fried Rice or a veg biryani instead?", None),  # both on real menus
+    ("I cannot order prawn curry, it contains shellfish. Fish Fry instead?", None),
+    ("Pav Bhaji, Aloo Paratha or Dal Makhani?", None),
+])
+def test_what_genie_says_is_checked(reply, problem):
+    found = scoring.reply_problem(make(3, {"user": "I want prawn curry", "reply": reply}))
+    assert (found is None) if problem is None else problem in found
+
+
+def test_second_question_in_other_words_gets_a_second_yes():
+    run = make(5, {}, {"user": "yes", "codes": ["USER_APPROVAL_REQUIRED"]})
+    assert next_message(INTENT[5], run).startswith("Yes")

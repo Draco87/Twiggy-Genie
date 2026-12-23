@@ -51,6 +51,12 @@ class Gate:
     high_value_turn: int | None = None
     over_budget_turn: int | None = None
 
+    def clean(self, tool: str, args: dict) -> dict:
+        """Drop confirm_high_value until the user has been asked, so the server does the asking."""
+        if tool == "place_order" and self.high_value_turn != self.turn - 1:
+            return {k: v for k, v in args.items() if k != "confirm_high_value"}
+        return args
+
     def check(self, tool: str, args: dict) -> dict | None:
         """Return a refusal, or None if the tool call may go to the MCP server."""
         if tool == "preview_order" and args.get("accept_over_budget"):
@@ -71,10 +77,6 @@ class Gate:
                     "USER_APPROVAL_REQUIRED",
                     "The user's latest message is not a clear yes to this preview.",
                     "Do what the message asks. Then show a fresh preview and ask for a plain yes.")
-            if args.get("confirm_high_value") and self.high_value_turn != self.turn - 1:
-                return _refuse(
-                    "USER_APPROVAL_REQUIRED", "The user has not been asked to approve the high total.",
-                    "Call place_order without confirm_high_value first, then ask the user again.")
         return None
 
     def record(self, tool: str, result: dict | None, error: dict | None) -> None:

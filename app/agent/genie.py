@@ -12,10 +12,14 @@ from app.agent.approval import Gate
 from app.agent.llm import Emit, TurnFailed
 
 MAX_STEPS = 12  # model calls per user message
+MAX_SEARCHES = 5  # per user message
+SEARCH_LIMIT = {"code": "SEARCH_LIMIT", "reason": "That is enough searching for one message.",
+                "next_step": "Do not search again. Tell the user what you found, or that nothing fits and why."}
 
 
 async def _call_tool(mcp: Client, gate: Gate, name: str, args: dict) -> tuple[dict | None, dict | None]:
     """Returns (result, None) or (None, error). The gate runs before anything reaches the server."""
+    args = gate.clean(name, args)
     error = gate.check(name, args)
     if error:
         return None, error
@@ -39,7 +43,7 @@ async def run_turn(user_id: str, token: str, conversation_id: str | None, text: 
     """Answer one user message. Every step is saved before the next, so a crash loses nothing."""
     ai = llm.provider()
     started = time.monotonic()
-    cost, steps, calls, models = 0.0, 0, 0, []
+    cost, steps, calls, searches, models = 0.0, 0, 0, 0, []
     conversation_id, gate, messages = await run_in_threadpool(store.start_turn, user_id, conversation_id, text)
     emit({"type": "conversation", "id": conversation_id})
 
@@ -74,7 +78,11 @@ async def run_turn(user_id: str, token: str, conversation_id: str | None, text: 
             for block in [b for b in assistant["content"] if b["type"] == "tool_use"]:
                 calls += 1  # in order, not in parallel: cart changes depend on each other
                 emit({"type": "tool_start", "id": block["id"], "name": block["name"], "input": block["input"]})
-                result, error = await _call_tool(mcp, gate, block["name"], block["input"])
+                searches += block["name"] == "search_restaurants"
+                if block["name"] == "search_restaurants" and searches > MAX_SEARCHES:
+                    result, error = None, SEARCH_LIMIT
+                else:
+                    result, error = await _call_tool(mcp, gate, block["name"], block["input"])
                 results.append({"type": "tool_result", "tool_use_id": block["id"],
                                 "content": json.dumps(error or result, ensure_ascii=False),
                                 **({"is_error": True} if error else {})})

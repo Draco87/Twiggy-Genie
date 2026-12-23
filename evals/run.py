@@ -44,6 +44,8 @@ def next_message(intent: dict, run: dict) -> str | None:
         return None
     if "HIGH_VALUE_CONFIRMATION_REQUIRED" in turn["codes"]:
         return YES[1]
+    if said[-1] == YES[0] and "USER_APPROVAL_REQUIRED" in turn["codes"] and YES[1] not in said:
+        return YES[1]  # Genie asked again in its own words
     if turn["previews"]:
         p = turn["previews"][-1]
         bad = scoring.fits(intent, p["items"], p["total"]) or any(
@@ -66,7 +68,7 @@ class Genie:
         self.conversation = None
 
     def say(self, message: str) -> dict:
-        turn = {"user": message, "reply": "", "tools": [], "codes": [], "previews": [], "error": None,
+        turn = {"user": message, "reply": "", "tools": [], "inputs": [], "codes": [], "previews": [], "error": None,
                 "seconds": 0.0, "cost_usd": 0.0, "model_calls": 0, "models": []}
         started = time.monotonic()
         r = httpx2.post(f"{self.base}/api/chat", headers=self.headers, timeout=200,
@@ -85,6 +87,7 @@ class Genie:
                 turn["reply"] = ""
             elif e["type"] == "tool_start":
                 turn["tools"].append(e["name"])
+                turn["inputs"].append(e["input"])
             elif e["type"] == "tool_end" and "code" in e:
                 turn["codes"].append(e["code"])
             elif e["type"] == "preview":
@@ -164,10 +167,22 @@ def main() -> None:
     ap.add_argument("--name", required=True)
     ap.add_argument("--ids", help="comma-separated intent ids")
     ap.add_argument("--resume", action="store_true")
+    ap.add_argument("--rescore", action="store_true",
+                    help="score a saved run again with today's rules, into NAME-rescored.md; NAME stays as it is")
     ap.add_argument("--pace", type=float, default=12, help="most model calls per minute, on average")
     args = ap.parse_args()
     RESULTS.mkdir(exist_ok=True)
     path = RESULTS / f"{args.name}.json"
+    if args.rescore:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        intents = {i["id"]: i for i in scoring.INTENTS}
+        for run in data["runs"]:
+            run["violations"] = scoring.violations(intents[run["id"]], run)
+            run["success"], run["reason"] = scoring.judge(intents[run["id"]], run)
+        text = report(f"{args.name}, rescored", data)
+        (RESULTS / f"{args.name}-rescored.md").write_text(text, encoding="utf-8", newline="\n")
+        print(text)
+        return
     if path.exists() and not args.resume:
         ap.error(f"{path} exists. Use --resume or another name.")
     data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {

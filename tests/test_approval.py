@@ -55,12 +55,14 @@ def test_message_that_is_not_yes_is_refused():
 
 def test_high_value_needs_two_yes_messages():
     g = shown("yes")
-    assert g.check("place_order", {**PLACE, "confirm_high_value": True})  # not asked yet
+    # Sent too early, the flag is dropped: the server then asks for the second yes itself.
+    assert g.clean("place_order", {**PLACE, "confirm_high_value": True}) == PLACE
     assert g.check("place_order", PLACE) is None
     g.record("place_order", None, {"code": "HIGH_VALUE_CONFIRMATION_REQUIRED"})
     assert g.check("place_order", {**PLACE, "confirm_high_value": True})  # same turn
     g.turn, g.message = 3, "yes"
-    assert g.check("place_order", {**PLACE, "confirm_high_value": True}) is None
+    both = {**PLACE, "confirm_high_value": True}
+    assert g.clean("place_order", both) == both and g.check("place_order", both) is None
 
 
 def test_over_budget_flag_needs_an_earlier_warning():

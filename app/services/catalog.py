@@ -137,6 +137,28 @@ def _relaxations(restaurants: list[Restaurant], user: User, now, f: dict) -> lis
     return out
 
 
+def _match_note(restaurants: list[Restaurant], user: User, now, f: dict, found: list[dict]) -> str | None:
+    """Say plainly when nothing matches, or only part of the query does. Without it, AIs keep searching."""
+    words = _query_words(f["query"])
+    if "dessert" in words:
+        words = [w for w in words if w not in _SWEET]
+    if found:
+        # "Biryani Hub" selling Butter Chicken is no chicken biryani: a restaurant's name counts only
+        # when the query has all of it.
+        def text(d: Dish, r: Restaurant) -> str:
+            named = set(re.findall(r"[a-z]+", r.name.lower())) <= set(re.findall(r"[a-z]+", f["query"].lower()))
+            return f"{d.name} {r.cuisine} {r.name if named else ''}".lower()
+
+        whole = not words or any(all(w in text(d, x["r"]) for w in words) for x in found for _, d in x["matches"])
+        return None if whole else (f"Nothing matches all of '{f['query']}'. These match only part of it: "
+                                   "offer them as alternatives, not as what was asked for.")
+    everything, _ = _collect(restaurants, user, now, {k: None for k in f} | {"include_closed": False})
+    cuisines = ", ".join(sorted({x["r"].cuisine for x in everything}))
+    return (f"Nothing open in {user.city} fits this. Rewording the search will not help: tell the user, and "
+            + (f"offer something from what is open now and safe for them: {cuisines}." if cuisines
+               else "say that nothing is open for them right now."))
+
+
 def search_restaurants(
     session: Session,
     user: User,
@@ -190,6 +212,7 @@ def search_restaurants(
                     "extra_excluded_allergens": exclude_allergens or []},
         "results": results,
         "hidden_for_safety": {"by_diet": hidden["diet"], "by_allergen": hidden["allergen"]},
+        "match_note": _match_note(restaurants, user, now, f, found),
         "relax_suggestions": [] if results else _relaxations(restaurants, user, now, f),
         "note": f"price is the menu price; total_for_one adds the ₹{rules.DELIVERY_FEE} delivery fee and 5% tax.",
     }
