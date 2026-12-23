@@ -11,7 +11,7 @@ import pytest
 import uvicorn
 
 from app import clock, config, db
-from app.agent import llm
+from app.agent import claude as claude_api
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -98,7 +98,7 @@ def claude(monkeypatch):
     monkeypatch.setattr(config, "LLM_API_KEY", "test-key")
     monkeypatch.setattr(config, "LLM_DAILY_BUDGET_USD", 1000.0)
     monkeypatch.setattr(config, "LLM_MODEL", "claude-opus-5-6")
-    monkeypatch.setattr(llm, "make_client", lambda: anthropic.AsyncAnthropic(
+    monkeypatch.setattr(claude_api, "make_client", lambda: anthropic.AsyncAnthropic(
         api_key="test-key", max_retries=0,
         http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(script))))
     clock.set_now(datetime(2026, 12, 24, 12, 0, tzinfo=IST))
@@ -261,7 +261,7 @@ def test_conversations_are_private(base, claude):
     claude.steps = [[text("Hi!")]]
     a.say("hello")
     assert b.post("hello", conv=a.conv).status_code == 404
-    assert b.get("/chat/latest") == {"conversation_id": None, "events": []}
+    assert b.get("/chat/latest") == {"provider": "claude", "conversation_id": None, "events": []}
     assert httpx2.post(f"{base}/api/chat", json={"message": "hi"}).status_code == 401
 
 
@@ -283,7 +283,7 @@ def test_one_reply_at_a_time_and_a_disconnect_loses_nothing(base, claude, monkey
             await asyncio.sleep(0.02)
         return claude(request)
 
-    monkeypatch.setattr(llm, "make_client", lambda: anthropic.AsyncAnthropic(
+    monkeypatch.setattr(claude_api, "make_client", lambda: anthropic.AsyncAnthropic(
         api_key="test-key", max_retries=0,
         http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(slow_claude))))
     claude.steps = [[text("Done.")]]

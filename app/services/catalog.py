@@ -16,7 +16,12 @@ _STOPWORDS = {
     "the", "and", "for", "with", "some", "something", "food", "order", "want", "get", "please",
     "from", "under", "me", "a", "an", "of", "i", "am", "to", "in", "that", "any", "dish", "dishes",
     "restaurant", "restaurants", "near", "good", "nice", "best", "two", "one", "lunch", "dinner",
+    # taste, diet and Hinglish filler: handled by filters and the profile, never part of a dish search
+    "not", "non", "less", "without", "kam", "spicy", "teekha", "mild", "light", "veg", "vegetarian", "nonveg", "vegan", "jain", "free",
+    "tasty", "delicious", "quick", "fast", "cheap", "delivered", "delivery", "kuch", "chahiye", "khana",
 }
+_SPICY, _MILD = {"spicy", "teekha"}, {"mild", "light"}
+_SWEET = {"sweet", "meetha", "mithai"}
 
 
 def _query_words(query: str | None) -> list[str]:
@@ -28,6 +33,8 @@ def _query_words(query: str | None) -> list[str]:
         if len(w) < 3 or w in _STOPWORDS:
             continue
         out.append(w[:-1] if w.endswith("s") and len(w) > 4 else w)  # biryanis → biryani
+        if out[-1] in _SWEET:
+            out.append("dessert")
     return out
 
 
@@ -148,6 +155,13 @@ def search_restaurants(
 ) -> dict:
     """Restaurants in the user's city with the dishes this user may eat that match the filters."""
     now = clock.now()
+    said = set(re.findall(r"[a-z]+", (query or "").lower()))
+    if min_spice is None and max_spice is None:  # an explicit filter wins over words in the query
+        spicy, less = bool(said & _SPICY), bool(said & {"not", "no", "non", "less", "without", "kam"})
+        min_spice = 3 if spicy and not less else None
+        max_spice = 2 if said & _MILD or (spicy and less) else None
+        if min_spice and max_spice:  # "light but spicy"
+            max_spice = None
     f = {"query": query or None, "cuisine": cuisine or None, "max_price": max_price,
          "max_total": max_total, "min_rating": min_rating, "max_eta_minutes": max_eta_minutes,
          "min_spice": min_spice, "max_spice": max_spice, "exclude_allergens": exclude_allergens,

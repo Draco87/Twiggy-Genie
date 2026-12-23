@@ -14,5 +14,5 @@ services:
         value: 3.11.7
       - key: DATABASE_URL
         sync: false
-      - key: LLM_API_KEY
+      - key: GEMINI_API_KEY
         sync: false

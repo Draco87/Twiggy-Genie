@@ -193,3 +193,26 @@ def test_parallel_tool_calls_on_one_connection(base):
         replies = await asyncio.gather(*(call("search_restaurants", query="dosa") for _ in range(8)))
         assert all(e is None for _, e in replies)
     session(base, token(base), steps)
+
+
+def test_taste_and_diet_words_are_not_dish_names(base):
+    """Models often repeat the user's words in `query`. That must not hide good matches."""
+    async def steps(call):
+        async def dishes(**args):
+            found, _ = await call("search_restaurants", limit=20, **args)
+            return [(d["dish_id"], d["spice_level"], f"{r['name']} {r['cuisine']} {d['name']}".lower())
+                    for r in found["results"] for d in r["matching_dishes"]]
+
+        plain = await dishes(min_spice=3)
+        assert plain
+        for query in ("spicy veg dish", "spicy", "something spicy please"):
+            assert await dishes(query=query) == plain, query
+            assert await dishes(query=query, min_spice=3) == plain, query
+        for query in ("light vegetarian food", "not spicy", "something less spicy"):
+            mild = await dishes(query=query)
+            assert mild and all(spice <= 2 for _, spice, _ in mild), query
+        dosa = await dishes(query="veg dosa")
+        assert dosa and all("dosa" in text for *_, text in dosa)
+        for query in ("sweet", "kuch meetha", "dessert"):
+            assert any("desserts" in text for *_, text in await dishes(query=query)), query
+    session(base, token(base, "nonveg"), steps)

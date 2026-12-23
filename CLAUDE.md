@@ -7,7 +7,7 @@ Dataset (do not modify, ids are used by hidden tests): `data/`.
 - Python 3.11+, FastAPI, one deployed service serving `/api`, `/mcp`, the agent, and the built React app.
 - Postgres on Neon (SQLite allowed for local tests). Hosting on Render.
 - Official MCP Python SDK, version pinned. Streamable HTTP mounted at exactly `/mcp`.
-- Agent (`app/agent/`): plain tool-calling loop on the Anthropic SDK that connects to our own `/mcp` as a real client. Model, effort and daily spending limit from env vars.
+- Agent (`app/agent/`): plain tool-calling loop that connects to our own `/mcp` as a real client. Two providers behind `llm.py`: `gemini.py` (default, free tier, falls back through several models) and `claude.py`. `LLM_MODEL` picks. Never send the user's address, name or email to the model.
 - `app/agent/approval.py` decides in code whether the user's latest message approves the preview just shown. Chat history is append-only.
 - Frontend: React (Vite) in `web/`, built into `web/dist` and served by FastAPI. `web/dist` is committed: run `npm run build` in `web/` before committing UI changes.
 

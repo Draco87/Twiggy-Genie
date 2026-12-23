@@ -21,8 +21,9 @@ uvicorn app.main:app --reload --port 8000
 Open http://localhost:8000 for the app. http://localhost:8000/health should report 120 restaurants and
 3,000 dishes.
 
-**Genie needs a Claude API key.** Copy `.env.example` to `.env` and set `LLM_API_KEY` (create one in the
-[Claude Console](https://platform.claude.com/)). Without it everything except the chat works. `LLM_MODEL`,
+**Genie needs an AI key.** Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (free, from
+[Google AI Studio](https://aistudio.google.com/api-keys)). To use Claude instead, set `LLM_API_KEY` and
+`LLM_MODEL=claude-opus-5-6` (or another Claude model). Without a key everything except the chat works.
 `LLM_EFFORT` and `LLM_DAILY_BUDGET_USD` are optional.
 
 **Changing the web app:** the built UI in `web/dist` is committed, so running or deploying needs no Node.
@@ -55,7 +56,7 @@ on the API and on the MCP endpoint. Swap in `https://twiggy-genie-bpf9.onrender.
 
 ## Genie
 
-Genie (`app/agent/`) is a tool-calling loop on the Claude API. It reaches Twiggy only through `/mcp`, with
+Genie (`app/agent/`) is a tool-calling loop that runs on Gemini (default) or Claude. It reaches Twiggy only through `/mcp`, with
 the user's own token, so it has no powers that another assistant lacks.
 
 - `POST /api/chat` with `{"message", "conversation_id"?}` streams server-sent events: `text`, `tool_start`,
@@ -63,6 +64,10 @@ the user's own token, so it has no powers that another assistant lacks.
 - `GET /api/chat/latest` returns the latest saved conversation as the same events.
 - **Nothing is ordered without a yes, in code.** `app/agent/approval.py` blocks `place_order` unless the
   preview was shown in the turn just before and the user's latest message is a plain approval.
+- **Free models fail often**, so Genie works through a list of Gemini models, skips any that is overloaded
+  or out of quota for as long as Google asks, and continues the same conversation on the next one.
+- **Privacy:** Google may use free-tier content to improve its products. The delivery address, name and
+  email are never sent, nothing is stored through the API (`store: false`), and the chat page says so.
 - Each turn's messages are saved as they happen. Closing the tab mid-reply loses nothing.
 
 ## MCP server

@@ -22,6 +22,7 @@ function reduce(items, e) {
     case "text":
       if (last?.type === "text") return [...items.slice(0, -1), { ...last, text: last.text + e.text }];
       return [...items, e];
+    case "text_reset": return last?.type === "text" ? items.slice(0, -1) : items;
     case "tool_start": return [...items, { type: "tool", id: e.id, name: e.name, input: e.input }];
     case "tool_end": return items.map((i) => (i.type === "tool" && i.id === e.id ? { ...i, ...e, type: "tool", done: true } : i));
     case "user": case "preview": case "order": case "error": return [...items, e];
@@ -112,12 +113,13 @@ export default function Chat({ cart, onCartChange }) {
   const [conversation, setConversation] = useState(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(true);
+  const [provider, setProvider] = useState(null);
   const end = useRef(null);
   const box = useRef(null);
 
   useEffect(() => {
     api("GET", "/chat/latest")
-      .then((r) => { setConversation(r.conversation_id); dispatch({ type: "reset", events: r.events }); })
+      .then((r) => { setProvider(r.provider); setConversation(r.conversation_id); dispatch({ type: "reset", events: r.events }); })
       .catch((e) => dispatch({ type: "error", message: e.message }))
       .finally(() => setBusy(false));
   }, []);
@@ -181,6 +183,12 @@ export default function Chat({ cart, onCartChange }) {
         <input ref={box} aria-label="Message Genie" placeholder="Tell Genie what you want" maxLength={2000}
           value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
         <button className="btn" disabled={busy || !draft.trim()}>Send</button>
+        {provider === "gemini" && (
+          <p className="small notice">
+            Genie runs on Google Gemini's free tier. Google may use your messages, diet, allergies, city, budget and
+            orders to improve its products. Your name, email and address are not sent, so please don't type them here.
+          </p>
+        )}
       </form>
     </main>
   );

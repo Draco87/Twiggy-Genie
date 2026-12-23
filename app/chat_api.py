@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app import config
-from app.agent import genie, store
+from app.agent import genie, llm, store
 from app.api import DB, CurrentUser, bearer_token
 from app.errors import ServiceError
 
@@ -31,14 +31,14 @@ class ChatBody(BaseModel):
 def latest(user: CurrentUser, session: DB) -> dict:
     conv = store.latest_conversation(session, user.id)
     if not conv:
-        return {"conversation_id": None, "events": []}
-    return {"conversation_id": conv.id, "events": store.transcript(store.messages(session, conv.id))}
+        return {"provider": llm.provider_name(), "conversation_id": None, "events": []}
+    return {"provider": llm.provider_name(), "conversation_id": conv.id, "events": store.transcript(store.messages(session, conv.id))}
 
 
 def _check_can_chat(session, user, conversation_id: str | None) -> None:
-    if not config.LLM_API_KEY:
+    if not llm.configured():
         raise ServiceError("LLM_NOT_CONFIGURED", "Genie's AI key is not set on this server.",
-                           "Set LLM_API_KEY. The REST API and /mcp work without it.", 503)
+                           "Set GEMINI_API_KEY or LLM_API_KEY. The REST API and /mcp work without it.", 503)
     if conversation_id:
         store.get_conversation(session, user.id, conversation_id)
     if store.spent_last_day(session) >= config.LLM_DAILY_BUDGET_USD:

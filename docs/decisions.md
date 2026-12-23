@@ -38,3 +38,11 @@ Two lines a day. Feeds the walkthrough answers.
 - Tests fake only Claude's network replies; the server, the MCP client and the SDK are real.
 - The built UI is committed, so Render needs only Python and no build setting had to change.
 - The chat endpoint gives its database connection back before streaming. Measured: without this, every reply in progress held one of the 15 connections.
+
+### Gemini's free tier as the default AI
+- Chosen to cost nothing. Claude stays available through `LLM_MODEL`; the loop, the tools and the yes gate are the same code for both.
+- Measured on the evening of 23 Dec with our key: the newest free models were mostly overloaded (`gemini-4-hydrogen` failed 4 of 4 calls, `gemini-3.8-flash` 4 of 4). `gemini-3-flash-preview` was fast but allows 20 requests a day; the two Flash-Lite models allow 15 a minute each. An order takes about 9 requests with one edit.
+- So: a list of models, 10 seconds to start answering, and a failed model rests for as long as Google's `retry-after` says, or 60 seconds. One conversation can move between models.
+- Google may use free-tier content, so the delivery address is removed from everything sent and the chat page shows a notice.
+- Costs are counted at paid list prices although the free tier is free. Evals stay comparable and the daily limit still works if billing is turned on.
+- Found in a live chat: the model searched for "spicy veg dish" as a dish name and wrongly reported nothing. Taste and diet words in `query` are now read as filters in the search service, so every MCP client benefits, not only Genie.

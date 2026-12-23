@@ -71,7 +71,8 @@ dialog::backdrop { background: rgb(13 40 30 / .5); }
 .tool summary { cursor: pointer; overflow-wrap: anywhere; }
 .tool b { font-weight: 600; color: var(--ink); }
 .tool code { display: block; font-size: .8rem; padding: .3rem 0; overflow-wrap: anywhere; }
-.say { display: flex; gap: .6rem; padding: .9rem max(1.25rem, calc((100% - 680px) / 2)); border-top: 1px solid var(--line); background: var(--paper); }
+.say { display: flex; flex-wrap: wrap; gap: .6rem; padding: .9rem max(1.25rem, calc((100% - 680px) / 2)); border-top: 1px solid var(--line); background: var(--paper); }
+.say .notice { flex-basis: 100%; font-size: .75rem; line-height: 1.4; }
 .say input { flex: 1; min-width: 0; border: 1px solid #a9b5ac; border-radius: 10px; padding: .6rem .85rem; }
 
 /* the preview is a kitchen order ticket: nothing is ordered until it is signed off */
