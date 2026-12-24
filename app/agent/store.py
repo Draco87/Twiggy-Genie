@@ -39,6 +39,17 @@ def spent_last_day(session: Session) -> float:
                           .where(ChatMessage.created_at >= since)) or 0.0
 
 
+_HINGLISH = re.compile(
+    r"\b(mujhe|kuch|chahiye|hai|hain|ke|ki|ka|ko|se|mein|aur|nahi|nahin|kya|haan|kar|karo|kardo|do plate|dikhao|"
+    r"batao|mangwao|mangao|andar|wala|wali|bhi|isko|theek|accha|khana|teekha|meetha|halka|jaldi|mera|meri)\b", re.IGNORECASE)
+
+
+def _reply_language(text: str) -> str:
+    if re.search(r"[\u0900-\u097F]", text):
+        return "Hindi, in Devanagari"
+    return "Hinglish, in English letters" if _HINGLISH.search(text) else "English"
+
+
 def _context(session: Session, user: User, text: str) -> str:
     view = cart.cart_view(session, user)
     items = [{"dish_id": i["dish_id"], "name": i["name"], "quantity": i["quantity"]} for i in view["items"]]
@@ -47,8 +58,8 @@ def _context(session: Session, user: User, text: str) -> str:
         "city": user.city, "diet": user.diet, "allergens": user.allergens, "budget": user.budget,
         "cart": {"restaurant": view["restaurant"], "items": items, "total": view["pricing"]["total"]}
         if items else "empty",
-        # Earlier messages in the other script would otherwise win over the latest one.
-        "reply_script": "Hindi (Devanagari)" if re.search(r"[\u0900-\u097F]", text) else "English letters: English, or Hinglish only if this very message is Hinglish",
+        # Earlier messages in another language would otherwise win over the latest one.
+        "reply_in": _reply_language(text),
     }, ensure_ascii=False) + "</context>"
 
 

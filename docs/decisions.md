@@ -65,4 +65,4 @@ Two lines a day. Feeds the walkthrough answers.
 - A spoken yes passes the same gate as a typed one. Hindi script is checked word by word against a list: the old pattern accepted "सब्जी" as a yes because it contains "जी".
 - Search understands common Hindi and Hinglish food words, so any MCP client benefits. Hindi words it cannot read are reported in `match_note` instead of being ignored.
 - Known limit: reading Hindi script aloud needs a Hindi voice on the device. Without one the page says so.
-- Each message tells the model which script and language to answer in, because older messages otherwise win. Adding that once made the model repeat the private context block to the user, so code now removes the block from the stream and from what is saved.
+- Each message tells the model which language to answer in (picked in code from the words used), because older messages otherwise win. Adding that once made the model repeat the private context block to the user, so code now removes the block from the stream and from what is saved.

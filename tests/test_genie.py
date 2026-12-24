@@ -344,12 +344,13 @@ def test_one_reply_at_a_time_and_a_disconnect_loses_nothing(base, claude, monkey
     assert chat.get("/chat/latest")["events"][-1] == {"type": "text", "text": "Done."}
 
 
-def test_each_message_says_which_script_to_reply_in(base, claude):
+def test_each_message_says_which_language_to_reply_in(base, claude):
     chat = Chat(base)
-    for message, script in [("मुझे डोसा चाहिए", "Hindi (Devanagari)"), ("kuch halka chahiye", "English letters: English, or Hinglish only if this very message is Hinglish")]:
+    for message, language in [("मुझे डोसा चाहिए", "Hindi, in Devanagari"), ("kuch halka chahiye", "Hinglish, in English letters"),
+                              ("show me a masala dosa under 300", "English"), ("yes, place the order", "English")]:
         claude.steps = [[text("ok")]]
         chat.say(message)
-        assert f'"reply_script": "{script}"' in claude.requests[-1]["messages"][-1]["content"][-1]["text"]
+        assert f'"reply_in": "{language}"' in claude.requests[-1]["messages"][-1]["content"][-1]["text"]
 
 
 def test_the_private_context_block_never_reaches_the_user():

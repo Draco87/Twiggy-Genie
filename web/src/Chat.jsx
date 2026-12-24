@@ -31,6 +31,9 @@ function reduce(items, e) {
   }
 }
 
+/** Genie is told to write plain text; sometimes a model adds markdown anyway. */
+const plain = (text) => text.replace(/\*\*|^#+ /gm, "").replace(/^\s*[*-]\s+/gm, "• ");
+
 function Tool({ item }) {
   const input = Object.entries(item.input || {});
   return (
@@ -207,7 +210,7 @@ export default function Chat({ cart, onCartChange, ask, place, onBrowse }) {
     } finally {
       setBusy(false);
       if (!spoken) box.current?.focus(); // on a phone, focus would open the keyboard
-      if (reading.current) setVoiceNote(speak(reply));
+      if (reading.current) setVoiceNote(speak(plain(reply).replaceAll("• ", "")));
     }
   };
   const asked = useRef(ask);
@@ -247,7 +250,7 @@ export default function Chat({ cart, onCartChange, ask, place, onBrowse }) {
         )}
         {items.map((i, n) => {
           if (i.type === "user") return <p key={n} className="me">{i.text}</p>;
-          if (i.type === "text") return <p key={n} className="genie">{i.text}</p>;
+          if (i.type === "text") return <p key={n} className="genie">{plain(i.text)}</p>;
           if (i.type === "tool") return <Tool key={n} item={i} />;
           if (i.type === "error") return <p key={n} className="error" role="alert">{i.message}</p>;
           if (i.type === "order") return orders.get(i.order.order_id) === n ? <OrderCard key={`${i.order.order_id}-${n}`} order={i.order} /> : null;
