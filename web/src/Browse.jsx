@@ -20,7 +20,7 @@ function Menu({ restaurant, onAdd, busy }) {
       <summary>
         <b>{restaurant.name}</b>
         <span className="small">
-          ★ {restaurant.rating} · {open ? `from ${restaurant.fastest_eta_minutes} min` : `closed, opens ${time(restaurant.open_hours.split("-")[0])}`}
+          ★ {restaurant.rating} · {open ? `from ${restaurant.fastest_eta_minutes} min` : restaurant.accepting_orders ? `closed, opens ${time(restaurant.open_hours.split("-")[0])}` : "not taking orders"}
         </span>
       </summary>
       {error && <p className="error" role="alert">{error}</p>}
@@ -63,7 +63,7 @@ export default function Browse({ first, cart, setCart, onClose, onReview }) {
     setFound(null);
     setError("");
     api("GET", `/restaurants?include_closed=true&limit=20&cuisine=${encodeURIComponent(cuisine)}`)
-      .then((r) => current && setFound(r.results.sort((a, b) => b.is_open_now - a.is_open_now)))
+      .then((r) => current && setFound(r.results.sort((a, b) => b.is_open_now - a.is_open_now || b.accepting_orders - a.accepting_orders)))
       .catch((e) => current && setError(e.message));
     return () => { current = false; };
   }, [cuisine]);
@@ -101,7 +101,13 @@ export default function Browse({ first, cart, setCart, onClose, onReview }) {
         ))}
       </div>
       <div className="places">
-        {group && group.open_now === 0 && <p className="small">All {cuisine} places are closed now. The first opens at {time(group.opens_at)}.</p>}
+        {group && group.accepting_orders === 0 && (
+          <p className="small">
+            {group.restaurants === 1 ? `The only ${cuisine} place in ${list.city} isn't` : `None of the ${cuisine} places in ${list.city} are`} taking
+            orders right now. You can look at the menu, but not order.
+          </p>
+        )}
+        {group && group.opens_at && <p className="small">All {cuisine} places are closed now. The first opens at {time(group.opens_at)}.</p>}
         {!found && !error && <p className="small">Loading…</p>}
         {list && list.cuisines.length === 0 && <p>Nothing in {list.city} fits your diet and allergies.</p>}
         {found?.map((r) => <Menu key={r.restaurant_id} restaurant={r} onAdd={add} busy={busy} />)}

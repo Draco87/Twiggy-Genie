@@ -570,3 +570,24 @@ def test_hindi_words_we_cannot_read_are_reported(client):
     tok = token(client, city="Mumbai")
     note = client.get("/api/restaurants", headers=h(tok), params={"q": "करेला"}).json()["match_note"]
     assert "करेला" in note and "English letters" in note
+
+
+def test_a_cuisine_whose_only_restaurant_refuses_orders_is_shown_as_such(client):
+    """Reported by a user: Chennai showed no North Indian. Its only place, R078, is not taking orders."""
+    tok = token(client, diet="nonveg", city="Chennai")
+    listed = {c["cuisine"]: c for c in client.get("/api/cuisines", headers=h(tok)).json()["cuisines"]}
+    assert listed["North Indian"] == {"cuisine": "North Indian", "restaurants": 1, "accepting_orders": 0,
+                                      "open_now": 0, "opens_at": None}
+    body = client.get("/api/restaurants", headers=h(tok), params={"cuisine": "North Indian"}).json()
+    assert body["results"] == [] and "not taking orders" in body["match_note"]
+    shown = client.get("/api/restaurants", headers=h(tok), params={"cuisine": "North Indian", "include_closed": True}).json()
+    assert [(r["restaurant_id"], r["is_open_now"], r["accepting_orders"]) for r in shown["results"]] == [("R078", False, False)]
+    dish = shown["results"][0]["matching_dishes"][0]["dish_id"]
+    assert err(add(client, tok, dish)) == "RESTAURANT_CLOSED"
+
+
+def test_a_search_that_only_matches_a_later_opening_says_when(client):
+    tok = token(client, diet="nonveg", city="Chennai")
+    clock.set_now(datetime(2026, 12, 24, 12, 0, tzinfo=IST))
+    note = client.get("/api/restaurants", headers=h(tok), params={"cuisine": "Chinese"}).json()["match_note"]
+    assert "18:00" in note and "opens at" in note

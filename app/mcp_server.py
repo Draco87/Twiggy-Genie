@@ -65,6 +65,7 @@ class RestaurantOut(BaseModel):
     price_band: int
     open_hours: str
     is_open_now: bool
+    accepting_orders: bool = Field(description="False: closed until further notice, whatever the hours say")
     distance_km: float
     travel_minutes: int
     fastest_eta_minutes: int

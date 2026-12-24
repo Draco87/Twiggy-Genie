@@ -187,6 +187,21 @@ def _relaxations(restaurants: list[Restaurant], user: User, now, f: dict) -> lis
     return out
 
 
+def _unavailable(found: list[dict], now) -> str:
+    """Where a dish could be had if its restaurant were open: "there is none" would be untrue."""
+    if not found:
+        return ""
+    paused = [x["r"].name for x in found if not x["r"].is_open]
+    later = [x["r"] for x in found if x["r"].is_open and not x["open"]]
+    parts = []
+    if later:
+        parts.append(f"{', '.join(r.name for r in later[:3])} would fit but "
+                     f"{'opens' if len(later) == 1 else 'open'} at {rules.next_opening([r.open_hours for r in later], now)} IST")
+    if paused:
+        parts.append(f"{', '.join(paused[:3])} would fit but {'is' if len(paused) == 1 else 'are'} not taking orders")
+    return "; ".join(parts) + ". " if parts else ""
+
+
 def _match_note(restaurants: list[Restaurant], user: User, now, f: dict, found: list[dict]) -> str | None:
     """Say plainly when nothing matches, or only part of the query does. Without it, AIs keep searching."""
     words = _query_words(f["query"])
@@ -206,10 +221,11 @@ def _match_note(restaurants: list[Restaurant], user: User, now, f: dict, found: 
         opens = rules.next_opening([r.open_hours for r in restaurants if r.is_open], now)
         return (f"Every restaurant in {user.city} is closed now. The first ones open at {opens} IST. "
                 "Do not search again: tell the user when to come back.")
+    unavailable = _unavailable(_collect(restaurants, user, now, {**f, "include_closed": True})[0], now)
     everything, _ = _collect(restaurants, user, now, {k: None for k in f} | {"include_closed": False})
     cuisines = ", ".join(sorted({x["r"].cuisine for x in everything}))
     used = "; ".join(f"{k}: {v}" for k, v in f.items() if v and k not in ("exclude_allergens", "include_closed"))
-    return (f"Nothing open in {user.city} fits this search" + (f" ({used})" if used else "") + ". Rewording the search will not help: tell the user, and "
+    return (f"Nothing open in {user.city} fits this search" + (f" ({used})" if used else "") + f". {unavailable}Rewording the search will not help: tell the user, and "
             + (f"offer something from what is open now and safe for them: {cuisines}." if cuisines
                else "say that nothing is open for them right now."))
 
@@ -261,6 +277,7 @@ def search_restaurants(
         "price_band": x["r"].price_band,
         "open_hours": x["r"].open_hours,
         "is_open_now": x["open"],
+        "accepting_orders": bool(x["r"].is_open),
         "distance_km": round(x["km"], 1),
         "travel_minutes": x["travel"],
         "fastest_eta_minutes": min(d.prep_minutes for _, d in x["matches"]) + x["travel"],
@@ -286,18 +303,20 @@ def search_restaurants(
 
 
 def cuisines(session: Session, user: User) -> dict:
-    """Cuisines in the user's city with something they may eat, for browsing."""
+    """Cuisines in the user's city with something they may eat, for browsing. One whose restaurants all
+    refuse orders is listed with accepting_orders 0: leaving it out looks like a missing cuisine."""
     now = clock.now()
     groups: dict[str, list[Restaurant]] = {}
-    for r in session.scalars(select(Restaurant).where(Restaurant.city == user.city, Restaurant.is_open)
+    for r in session.scalars(select(Restaurant).where(Restaurant.city == user.city)
                              .options(selectinload(Restaurant.dishes))):
         if any(_user_can_eat(user, d)[0] for d in r.dishes):
             groups.setdefault(r.cuisine, []).append(r)
     out = []
     for name, group in sorted(groups.items()):
         n = sum(rules.is_open_now(r.is_open, r.open_hours, now) for r in group)
-        out.append({"cuisine": name, "restaurants": len(group), "open_now": n,
-                    "opens_at": None if n else rules.next_opening([r.open_hours for r in group], now)})
+        accepting = [r.open_hours for r in group if r.is_open]
+        out.append({"cuisine": name, "restaurants": len(group), "accepting_orders": len(accepting), "open_now": n,
+                    "opens_at": None if n or not accepting else rules.next_opening(accepting, now)})
     return {"city": user.city, "cuisines": out}
 
 
