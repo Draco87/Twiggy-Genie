@@ -1,6 +1,7 @@
 """Saved conversations: load, append, and turn into what the web app shows."""
 from datetime import timedelta
 import json
+import re
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -38,7 +39,7 @@ def spent_last_day(session: Session) -> float:
                           .where(ChatMessage.created_at >= since)) or 0.0
 
 
-def _context(session: Session, user: User) -> str:
+def _context(session: Session, user: User, text: str) -> str:
     view = cart.cart_view(session, user)
     items = [{"dish_id": i["dish_id"], "name": i["name"], "quantity": i["quantity"]} for i in view["items"]]
     return "<context>" + json.dumps({
@@ -46,6 +47,8 @@ def _context(session: Session, user: User) -> str:
         "city": user.city, "diet": user.diet, "allergens": user.allergens, "budget": user.budget,
         "cart": {"restaurant": view["restaurant"], "items": items, "total": view["pricing"]["total"]}
         if items else "empty",
+        # Earlier messages in the other script would otherwise win over the latest one.
+        "reply_script": "Hindi (Devanagari)" if re.search(r"[\u0900-\u097F]", text) else "English letters: English, or Hinglish only if this very message is Hinglish",
     }, ensure_ascii=False) + "</context>"
 
 
@@ -63,7 +66,7 @@ def start_turn(user_id: str, conversation_id: str | None, text: str) -> tuple[st
         conv.updated_at = clock.now()
         history = messages(session, conv.id)
         # The context goes in the message, not the system prompt: history stays append-only.
-        content = [{"type": "text", "text": text}, {"type": "text", "text": _context(session, user)}]
+        content = [{"type": "text", "text": text}, {"type": "text", "text": _context(session, user, text)}]
         session.add(ChatMessage(conversation_id=conv.id, seq=len(history), role="user",
                                 content=content, created_at=clock.now()))
         session.commit()

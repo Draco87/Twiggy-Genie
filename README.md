@@ -70,6 +70,12 @@ the user's own token, so it has no powers that another assistant lacks.
   email are never sent, nothing is stored through the API (`store: false`), and the chat page says so.
 - Each turn's messages are saved as they happen. Closing the tab mid-reply loses nothing.
 
+## Voice and Hinglish
+
+Tap the mic beside the message box and talk: "mujhe kuch teekha chahiye, 300 ke andar". The message sends when you stop, and Genie reads the answer aloud. Pick "हिन्दी" to speak Hindi. A spoken "haan" or "जी हाँ" confirms the preview exactly like a typed yes, through the same check in code.
+
+It uses the browser's speech service, so use Chrome, Edge or Safari and allow the microphone.
+
 ## Evals
 
 `python -m evals.run --name my-run` sends all 40 sample intents through the real server, `/mcp`, database and

@@ -213,7 +213,7 @@ def build_server() -> MCPServer:
     @server.tool(annotations=READ)
     def search_restaurants(
         ctx: Context,
-        query: Annotated[str | None, Field(description="Only a dish or restaurant name, e.g. 'paneer biryani'. 'breakfast' also works. Leave out the city, taste, diet, price or time: use the filters")] = None,
+        query: Annotated[str | None, Field(description="Only a dish or restaurant name in English letters, e.g. 'paneer biryani'. 'breakfast' also works. Leave out the city, taste, diet, price or time: use the filters")] = None,
         cuisine: Annotated[str | None, Field(description="South Indian, North Indian, Chinese, Street Food, Healthy, Seafood, Biryani or Desserts")] = None,
         veg_only: Annotated[bool, Field(description="Only veg dishes, even if the user's diet allows more")] = False,
         max_price: Annotated[Rupees, Field(description="Highest menu price per dish, before fee and tax")] = None,

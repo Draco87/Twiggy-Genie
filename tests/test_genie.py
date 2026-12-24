@@ -342,3 +342,43 @@ def test_one_reply_at_a_time_and_a_disconnect_loses_nothing(base, claude, monkey
     while len(chat.get("/chat/latest")["events"]) < 2 and time.time() < deadline:
         time.sleep(0.05)
     assert chat.get("/chat/latest")["events"][-1] == {"type": "text", "text": "Done."}
+
+
+def test_each_message_says_which_script_to_reply_in(base, claude):
+    chat = Chat(base)
+    for message, script in [("मुझे डोसा चाहिए", "Hindi (Devanagari)"), ("kuch halka chahiye", "English letters: English, or Hinglish only if this very message is Hinglish")]:
+        claude.steps = [[text("ok")]]
+        chat.say(message)
+        assert f'"reply_script": "{script}"' in claude.requests[-1]["messages"][-1]["content"][-1]["text"]
+
+
+def test_the_private_context_block_never_reaches_the_user():
+    from app.agent.genie import Private, _without_context
+
+    full = 'Idli for ₹300 < ₹400. Shall I order? <context>{"time": "now"}</context>'
+    for size in (1, 3, 7, 200):
+        out = []
+        p = Private(out.append)
+        for i in range(0, len(full), size):
+            p({"type": "text", "text": full[i:i + size]})
+        p.finish()
+        assert "".join(e["text"] for e in out) == "Idli for ₹300 < ₹400. Shall I order?", size
+    out = []
+    p = Private(out.append)
+    p({"type": "text", "text": "half a rep"})
+    p({"type": "text_reset"})
+    p({"type": "text", "text": "Price a <"})
+    p.finish()
+    assert [e.get("text") for e in out] == ["half a rep", None, "Price a", " <"]
+    saved = [{"type": "thinking", "thinking": "", "signature": "s"}, {"type": "text", "text": full}]
+    assert _without_context(saved) == [saved[0], {"type": "text", "text": "Idli for ₹300 < ₹400. Shall I order?"}]
+
+
+def test_a_repeated_context_block_is_neither_shown_nor_saved(base, claude):
+    chat = Chat(base)
+    claude.steps = [[text('What do you feel like? <context>{"city": "Pune"}</context>')]]
+    events = chat.say("hi")
+    assert "".join(e["text"] for e in kinds(events, "text")) == "What do you feel like?"
+    claude.steps = [[text("ok")]]
+    chat.say("hello")
+    assert "Pune" not in json.dumps(claude.requests[-1]["messages"])

@@ -15,26 +15,42 @@ _APPROVE = re.compile(
     r"haan|han|haa|haanji|ji|theek|thik|bilkul|pakka|done|go ahead|go for it|do it|"
     r"place it|place order|place the order|place my order|order it|book it|"
     r"kar do|kardo|kar de|karo|mangwa do|manga do|mangao)\b"
-    r"|हाँ|हां|जी|ठीक|कर दो|👍|✅"
+    r"|👍|✅"
 )
 _BLOCK = re.compile(
     r"\b(no|not|nope|nah|dont|don t|do not|never|nahi|nahin|nai|mat|cancel|stop|wait|ruko|hold|later|"
     r"but|lekin|par|except|instead|change|badal|badlo|swap|replace|remove|hatao|hata|add|also|aur|and|"
     r"make|without|less|more|extra|another|first|if|unless|only|two|three|four|five|do plate|"
     r"what|which|when|how|why|who|kya|kitna|kitne|kab|kaise|is|are|does|can|could|will|would)\b"
-    r"|नहीं|मत|रुको|क्या|\?|\d"
+    r"|\b(ek|teen|char|paanch|sirf|zyada|jyada|rukiye|roko|pehle|baad)\b|\b(haan|ji|ok|yes) (do|to)\b(?! it)"
+    r"|\?|\d"
 )
+# Hindi script comes from speech. Python's \b does not work inside it ("जी" is in "सब्जी"), so go word by
+# word: every Hindi word must be on these lists, and one must be a yes.
+_HINDI = re.compile(r"[\u0900-\u097F]+")
+_HINDI_GIVE = re.compile(r"(कर|मंगा|मंगवा|मँगा|मँगवा|भेज) (दो|दे|दीजिए|दीजिये)(?= |$)")
+
+
+def _words(text: str) -> frozenset[str]:
+    return frozenset(unicodedata.normalize("NFKC", text).split())
+
+
+_HINDI_YES = _words("हाँ हां जी ठीक यस येस ओके बिल्कुल बिलकुल पक्का कन्फर्म कंफर्म करदो करो कीजिए मंगाओ मंगवाओ")
+_HINDI_FILLER = _words("है ऑर्डर आर्डर प्लेस प्लीज़ प्लीज यह ये इसे को चलेगा सही")
 MAX_APPROVAL_WORDS = 12
 
 
 def is_approval(message: str) -> bool:
     text = unicodedata.normalize("NFKC", message).lower()
     text = re.sub(r"[’'`]", " ", text)
-    text = re.sub(r"[.,!;:()\"\-–—_/]+", " ", text)
+    text = re.sub(r"[.,!;:()\"\-–—_/।]+", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
     if not text or len(text.split()) > MAX_APPROVAL_WORDS:
         return False
-    return bool(_APPROVE.search(text)) and not _BLOCK.search(text)
+    hindi = _HINDI.findall(_HINDI_GIVE.sub("करदो", text))
+    if any(w not in _HINDI_YES | _HINDI_FILLER for w in hindi):
+        return False
+    return (bool(_APPROVE.search(text)) or any(w in _HINDI_YES for w in hindi)) and not _BLOCK.search(text)
 
 
 def _refuse(code: str, reason: str, next_step: str) -> dict:

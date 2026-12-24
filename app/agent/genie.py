@@ -1,5 +1,6 @@
 """Genie's tool-calling loop. It reaches Twiggy only through our own /mcp, as any other client would."""
 import json
+import re
 import time
 
 from fastapi.concurrency import run_in_threadpool
@@ -15,6 +16,45 @@ MAX_STEPS = 12  # model calls per user message
 MAX_SEARCHES = 5  # per user message
 SEARCH_LIMIT = {"code": "SEARCH_LIMIT", "reason": "That is enough searching for one message.",
                 "next_step": "Do not search again. Tell the user what you found, or that nothing fits and why."}
+
+
+_PRIVATE = re.compile(r"\s*<context>.*?(?:</context>|$)", re.DOTALL)
+
+
+class Private:
+    """Models sometimes repeat the app's <context> block in their answer. Keep it out of the stream."""
+    TAG = "<context>"
+
+    def __init__(self, emit: Emit):
+        self.emit, self.seen, self.sent = emit, "", 0
+
+    def __call__(self, event: dict) -> None:
+        if event["type"] == "text":
+            self.seen += event["text"]
+            self._send(final=False)
+            return
+        if event["type"] == "text_reset":
+            self.seen, self.sent = "", 0
+        self.emit(event)
+
+    def _send(self, final: bool) -> None:
+        clean = _PRIVATE.sub("", self.seen)
+        if not final:  # the end may be the start of the tag: hold it back until more text arrives
+            keep = next((n for n in range(len(self.TAG) - 1, 0, -1) if clean.endswith(self.TAG[:n])), 0)
+            clean = clean[:len(clean) - keep].rstrip()
+        if len(clean) > self.sent:
+            self.emit({"type": "text", "text": clean[self.sent:]})
+            self.sent = len(clean)
+
+    def finish(self) -> None:
+        self._send(final=True)
+        self.seen, self.sent = "", 0
+
+
+def _without_context(content: list[dict]) -> list[dict]:
+    """The same for what is saved: left in the history, it teaches the model to do it again."""
+    return [{**b, "text": _PRIVATE.sub("", b["text"])} if b["type"] == "text" and "<context>" in b["text"] else b
+            for b in content]
 
 
 async def _call_tool(mcp: Client, gate: Gate, name: str, args: dict) -> tuple[dict | None, dict | None]:
@@ -42,6 +82,7 @@ async def run_turn(user_id: str, token: str, conversation_id: str | None, text: 
                    emit: Emit) -> None:
     """Answer one user message. Every step is saved before the next, so a crash loses nothing."""
     ai = llm.provider()
+    visible = Private(emit)
     started = time.monotonic()
     cost, steps, calls, searches, models = 0.0, 0, 0, 0, []
     conversation_id, gate, messages = await run_in_threadpool(store.start_turn, user_id, conversation_id, text)
@@ -62,14 +103,15 @@ async def run_turn(user_id: str, token: str, conversation_id: str | None, text: 
             steps += 1
             if steps > MAX_STEPS:
                 raise TurnFailed("TOO_MANY_STEPS", "That took too many steps. Try a simpler request.")
-            reply = await ai.ask(client, messages, tools, emit)
+            reply = await ai.ask(client, messages, tools, visible)
+            visible.finish()
             cost += reply.cost_usd
             models.append(reply.model)
             if reply.stop == "cut_off":  # so run and keep none of it
                 await save([{"role": "assistant", "content": [
                     {"type": "text", "text": "Sorry, I could not finish that reply."}]}], reply.cost_usd)
                 raise TurnFailed("LLM_STOPPED", "Genie could not finish that reply. Try rephrasing.")
-            assistant = {"role": "assistant", "content": reply.content}
+            assistant = {"role": "assistant", "content": _without_context(reply.content)}
             if reply.stop == "end":
                 await save([assistant], reply.cost_usd)
                 break

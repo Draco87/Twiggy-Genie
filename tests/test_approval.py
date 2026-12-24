@@ -7,7 +7,8 @@ from app.agent.approval import Gate, is_approval
 @pytest.mark.parametrize("text", [
     "yes", "Yes!", "YES please", "yep, go ahead", "ok", "Okay, place it", "sure", "confirm",
     "Yes, place the order", "Yes, I approve this amount", "haan", "haan ji kar do", "theek hai, order kar do",
-    "हाँ", "👍", "looks good, go ahead",
+    "हाँ", "👍",
+    "जी हाँ", "हां कर दो", "ठीक है, ऑर्डर कर दो।", "यस ऑर्डर प्लेस करो", "haan mangwa do", "haan order kar do", "looks good, go ahead",
 ])
 def test_plain_yes_is_approval(text):
     assert is_approval(text)
@@ -19,6 +20,8 @@ def test_plain_yes_is_approval(text):
     "make it 2", "yes 2 plates", "haan lekin kam spicy", "nahi", "mat karo", "order something spicy",
     "I want biryani", "looks good", "ok if it has no nuts", "yes " + "really " * 20,
     "can you confirm the address", "yes, only the dosa", "yes without onions", "aur ek dosa, ok",
+    "सब्जी", "पाव भाजी", "हाँ लेकिन एक और", "नहीं", "मत करो", "हाँ दो", "ठीक है, दो कर दो", "जी क्या", "रुको",
+    "ऑर्डर", "haan ek", "haan do", "theek hai, sirf dosa", "yes पनीर",
 ])
 def test_anything_else_is_not_approval(text):
     assert not is_approval(text)

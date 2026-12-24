@@ -73,7 +73,18 @@ dialog::backdrop { background: rgb(13 40 30 / .5); }
 .tool code { display: block; font-size: .8rem; padding: .3rem 0; overflow-wrap: anywhere; }
 .say { display: flex; flex-wrap: wrap; gap: .6rem; padding: .9rem max(1.25rem, calc((100% - 680px) / 2)); border-top: 1px solid var(--line); background: var(--paper); }
 .say .notice { flex-basis: 100%; font-size: .75rem; line-height: 1.4; }
-.say input { flex: 1; min-width: 0; border: 1px solid #a9b5ac; border-radius: 10px; padding: .6rem .85rem; }
+.say > input { flex: 1; min-width: 0; border: 1px solid #a9b5ac; border-radius: 10px; padding: .6rem .85rem; }
+
+.mic { width: 44px; min-height: 44px; display: grid; place-items: center; border: 1px solid var(--leaf); border-radius: 10px; background: none; color: var(--leaf); }
+.mic.on { background: var(--chilli); border-color: var(--chilli); color: #fff; animation: listening 1.4s ease-in-out infinite; }
+@keyframes listening { 50% { box-shadow: 0 0 0 6px rgb(179 38 30 / .2); } }
+@media (prefers-reduced-motion: reduce) { .mic.on { animation: none; } }
+.voice { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; }
+.voice [role=status] { flex-basis: 100%; }
+.voice [role=status]:empty { display: none; }
+.voice .link { margin-left: auto; padding: .2rem 0; }
+.voice label { display: inline-flex; align-items: center; gap: .4rem; }
+.voice select { border: 1px solid #a9b5ac; border-radius: 8px; background: #fff; color: var(--ink); padding: .15rem .3rem; }
 
 /* the preview is a kitchen order ticket: nothing is ordered until it is signed off */
 .ticket { width: min(380px, 100%); background: var(--paper); padding: 1.1rem 1.2rem 1.5rem; display: grid; gap: .7rem; margin: .3rem 0;

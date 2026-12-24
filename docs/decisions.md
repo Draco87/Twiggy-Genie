@@ -57,3 +57,12 @@ Two lines a day. Feeds the walkthrough answers.
 ### Breakfast and browsing (found by using the app)
 - "Chennai breakfast" found nothing: no dish is called breakfast, the profile's city was Pune, and nothing opens before 10:00. Search now maps breakfast to dishes such as idli and dosa, says which city it covered, and says when places open.
 - Browsing by cuisine was added next to the chat. It uses the same services, so it shows only dishes that fit the user's diet and allergens. Ordering still goes through Genie's preview and yes.
+
+### Voice and Hindi (bonus)
+- Speech in and out uses the browser's own service (Web Speech API). It is free, needs no key, and our server never receives audio. The cost: it depends on the browser. Chrome, Edge and Safari can listen; others get a message and can type.
+- One tap, one sentence, then it sends. The mic never reopens by itself, so Genie cannot hear its own voice or a room and take that for a yes.
+- Words the browser did not mark as final stay in the box for the user to check. They are never sent.
+- A spoken yes passes the same gate as a typed one. Hindi script is checked word by word against a list: the old pattern accepted "सब्जी" as a yes because it contains "जी".
+- Search understands common Hindi and Hinglish food words, so any MCP client benefits. Hindi words it cannot read are reported in `match_note` instead of being ignored.
+- Known limit: reading Hindi script aloud needs a Hindi voice on the device. Without one the page says so.
+- Each message tells the model which script and language to answer in, because older messages otherwise win. Adding that once made the model repeat the private context block to the user, so code now removes the block from the stream and from what is saved.

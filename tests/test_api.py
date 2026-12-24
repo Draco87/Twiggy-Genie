@@ -550,3 +550,23 @@ def test_cuisines_lists_only_what_this_user_can_eat(client):
     closed = {c["cuisine"]: c for c in client.get("/api/cuisines", headers=h(tok)).json()["cuisines"]}
     assert closed["South Indian"]["open_now"] == 0 and closed["South Indian"]["opens_at"] == "10:00"
     assert client.get("/api/cuisines").status_code == 401
+
+
+@pytest.mark.parametrize("hindi, english", [
+    ("पनीर बिरयानी", "paneer biryani"), ("murgh biryani", "chicken biryani"), ("मसाला डोसा", "masala dosa"),
+    ("nashta", "breakfast"), ("कुछ मीठा", "meetha"), ("mujhe kuch teekha chahiye", "spicy"),
+    ("doodh ke bina dosa", "dosa without milk"), ("बिना दूध डोसा", "dosa without milk"), ("jhinga curry", "prawn curry"),
+])
+def test_hindi_and_hinglish_searches_match_the_english_ones(client, hindi, english):
+    tok = token(client, diet="nonveg", city="Bengaluru" if english == "meetha" else "Mumbai")
+
+    def search(q):
+        body = client.get("/api/restaurants", headers=h(tok), params={"q": q}).json()
+        return [(r["restaurant_id"], [d["dish_id"] for d in r["matching_dishes"]]) for r in body["results"]], body["applied"]
+    assert search(hindi) == search(english) and search(hindi)[0]
+
+
+def test_hindi_words_we_cannot_read_are_reported(client):
+    tok = token(client, city="Mumbai")
+    note = client.get("/api/restaurants", headers=h(tok), params={"q": "करेला"}).json()["match_note"]
+    assert "करेला" in note and "English letters" in note

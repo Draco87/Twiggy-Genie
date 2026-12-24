@@ -1,5 +1,6 @@
 """Search and menus. The user's diet and allergens are always applied and cannot be widened."""
 import re
+import unicodedata
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -25,6 +26,32 @@ _STOPWORDS = {
 _BREAKFAST = ("idli", "dosa", "vada", "upma", "paratha", "sprouts")
 _SPICY, _MILD = {"spicy", "teekha"}, {"mild", "light"}
 _SWEET = {"sweet", "meetha", "mithai"}
+
+
+# Hindi and Hinglish food words, for assistants that pass them on untranslated.
+_HINDI = {hindi: english for english, words in {
+    "paneer": "पनीर", "chicken": "चिकन murgh murgi मुर्ग मुर्गा मुर्गी", "biryani": "बिरयानी बिरियानी biriyani",
+    "dosa": "डोसा दोसा", "idli": "इडली", "vada": "वड़ा वडा", "pav": "पाव", "bhaji": "भाजी", "upma": "उपमा",
+    "paratha": "पराठा परांठा parantha", "aloo": "आलू", "dal": "दाल daal", "rice": "चावल chawal राइस",
+    "egg": "अंडा अंडे anda ande एग", "fish": "मछली machli machhli फिश", "prawn": "झींगा jhinga",
+    "crab": "केकड़ा kekda", "mutton": "मटन gosht गोश्त", "chole": "छोले chhole", "khichdi": "खिचड़ी",
+    "noodles": "नूडल्स", "masala": "मसाला", "butter": "बटर makhan मक्खन", "chaat": "चाट", "thali": "थाली",
+    "puri": "पूरी पुरी", "pani": "पानी", "jamun": "जामुन", "gulab": "गुलाब", "rasmalai": "रसमलाई",
+    "breakfast": "नाश्ता nashta naashta", "meetha": "मीठा मिठाई", "teekha": "तीखा tikha", "light": "हल्का halka",
+    "food": "खाना कुछ चाहिए मुझे और का के की में वाला mujhe aur wala", "bina": "बिना",
+    "milk": "दूध doodh", "peanut": "मूंगफली moongphali",
+}.items() for hindi in unicodedata.normalize("NFKC", words).split()}
+
+
+def _from_hindi(query: str | None) -> tuple[str | None, list[str]]:
+    """"पनीर बिरयानी" -> ("paneer biryani", []). The list holds Hindi-script words we could not read."""
+    if not query:
+        return query, []
+    text = unicodedata.normalize("NFKC", query)
+    text = re.sub(r"[a-z]+|[\u0900-\u097F]+", lambda m: _HINDI.get(m.group().lower(), m.group()), text, flags=re.IGNORECASE)
+    text = re.sub(r"\b([a-z]+) (?:ke|food) bina\b", r"without \1", text, flags=re.IGNORECASE)  # "doodh ke bina"
+    text = re.sub(r"\bbina\b", "without", text, flags=re.IGNORECASE)
+    return text, re.findall(r"[\u0900-\u097F]+", text)
 
 
 _AVOID = re.compile(r"\b(?:no|without)\s+(tree\s?nuts?|[a-z]+)\b|\b(tree\s?nuts?|[a-z]+)[\s-]+free\b", re.IGNORECASE)
@@ -205,6 +232,7 @@ def search_restaurants(
 ) -> dict:
     """Restaurants in the user's city with the dishes this user may eat that match the filters."""
     now = clock.now()
+    query, unread = _from_hindi(query)
     query, avoid = _take_allergens(query)
     query, cities = rules.take_cities(query or "")
     query = query.strip(" -,") or None
@@ -240,6 +268,8 @@ def search_restaurants(
     } for x in found[:max(1, min(limit, 20))]]
 
     note = _match_note(restaurants, user, now, f, found)
+    if unread:
+        note = f"Could not read '{' '.join(unread)}' and ignored it. Search again with the dish name in English letters. " + (note or "")
     if cities - {user.city}:
         note = (f"This covers only {user.city}, the city in the user's profile, not {', '.join(sorted(cities - {user.city}))}. "
                 "Say so: only the user can change the city, in their profile. " + (note or "")).strip()
