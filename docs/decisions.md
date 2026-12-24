@@ -46,3 +46,10 @@ Two lines a day. Feeds the walkthrough answers.
 - Google may use free-tier content, so the delivery address is removed from everything sent and the chat page shows a notice.
 - Costs are counted at paid list prices although the free tier is free. Evals stay comparable and the daily limit still works if billing is turned on.
 - Found in a live chat: the model searched for "spicy veg dish" as a dish name and wrongly reported nothing. Taste and diet words in `query` are now read as filters in the search service, so every MCP client benefits, not only Genie.
+
+### Evals
+- Scored from the database and the raw data files by code that does not share the app's search or safety logic, so a bug there cannot hide itself.
+- The clock is fixed at 19:30 IST. With the real clock, results would depend on the hour.
+- Fixes go into the services where possible (search explains empty results, allergens named in a query are excluded), because the hidden tests bring their own AI and never see our prompt.
+- A consent flag sent too early (`confirm_high_value`, `accept_over_budget`) is dropped, not refused. The server then returns the error that makes Genie ask the user, and the gate records that the question was asked.
+- Known limit: the model sometimes adds a filter nobody asked for. `match_note` now names the filters used.

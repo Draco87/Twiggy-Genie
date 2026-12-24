@@ -24,6 +24,22 @@ _SPICY, _MILD = {"spicy", "teekha"}, {"mild", "light"}
 _SWEET = {"sweet", "meetha", "mithai"}
 
 
+_AVOID = re.compile(r"\b(?:no|without)\s+(tree\s?nuts?|[a-z]+)\b|\b(tree\s?nuts?|[a-z]+)[\s-]+free\b", re.IGNORECASE)
+
+
+def _take_allergens(query: str | None) -> tuple[str | None, list[str]]:
+    """"gluten free dosa" -> ("dosa", ["gluten"]). An allergen in the query is one to avoid, not a dish."""
+    avoid: set[str] = set()
+
+    def take(m: re.Match) -> str:
+        known, _ = rules.split_allergens([m.group(1) or m.group(2)])
+        avoid.update(known)
+        return " " if known else m.group(0)
+
+    rest = _AVOID.sub(take, query or "")
+    return (rest.strip() or None) if avoid else (query or None), sorted(avoid)
+
+
 def _query_words(query: str | None) -> list[str]:
     if not query:
         return []
@@ -154,7 +170,8 @@ def _match_note(restaurants: list[Restaurant], user: User, now, f: dict, found: 
                                    "offer them as alternatives, not as what was asked for.")
     everything, _ = _collect(restaurants, user, now, {k: None for k in f} | {"include_closed": False})
     cuisines = ", ".join(sorted({x["r"].cuisine for x in everything}))
-    return (f"Nothing open in {user.city} fits this. Rewording the search will not help: tell the user, and "
+    used = "; ".join(f"{k}: {v}" for k, v in f.items() if v and k not in ("exclude_allergens", "include_closed"))
+    return (f"Nothing open in {user.city} fits this search" + (f" ({used})" if used else "") + ". Rewording the search will not help: tell the user, and "
             + (f"offer something from what is open now and safe for them: {cuisines}." if cuisines
                else "say that nothing is open for them right now."))
 
@@ -177,6 +194,9 @@ def search_restaurants(
 ) -> dict:
     """Restaurants in the user's city with the dishes this user may eat that match the filters."""
     now = clock.now()
+    query, avoid = _take_allergens(query)
+    if avoid:
+        exclude_allergens = sorted({*(exclude_allergens or []), *avoid})
     said = set(re.findall(r"[a-z]+", (query or "").lower()))
     if min_spice is None and max_spice is None:  # an explicit filter wins over words in the query
         spicy, less = bool(said & _SPICY), bool(said & {"not", "no", "non", "less", "without", "kam"})

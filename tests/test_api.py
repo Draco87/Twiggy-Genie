@@ -482,3 +482,28 @@ def test_search_says_plainly_when_nothing_or_only_part_matches(client):
     assert search("Bengaluru")["match_note"] is None
     assert search("Hyderabad", q="Spice House 64")["match_note"] is None
     assert search("Hyderabad", q="Spice House")["match_note"] is None
+
+
+def test_allergens_named_in_the_query_are_excluded_not_searched_for(client):
+    clock.set_now(datetime(2026, 12, 24, 19, 30, tzinfo=IST))
+    tok = token(client, diet="nonveg", city="Bengaluru")
+
+    def search(**params):
+        return client.get("/api/restaurants", headers=h(tok), params=params).json()
+
+    for q, allergen in [("gluten free", "gluten"), ("dairy-free dinner", "dairy"), ("something with no peanuts", "peanut"),
+                        ("without soy", "soy"), ("nut free dessert", "tree_nut")]:
+        body = search(q=q)
+        dishes = [d for r in body["results"] for d in r["matching_dishes"]]
+        assert dishes and allergen in body["applied"]["extra_excluded_allergens"], q
+        assert all(allergen not in d["allergens"] for d in dishes), q
+    chikki = search(q="peanut chikki")  # a dish name, not a restriction
+    assert chikki["applied"]["extra_excluded_allergens"] == []
+
+
+def test_match_note_names_the_filters_so_it_cannot_be_read_as_nothing_at_all(client):
+    """Eval run 3, intent 30: Genie filtered by a cuisine nobody asked for, then said nothing at all was open."""
+    clock.set_now(datetime(2026, 12, 24, 19, 30, tzinfo=IST))
+    tok = token(client, diet="jain", allergens=["gluten"], city="Chennai")
+    note = client.get("/api/restaurants", headers=h(tok), params={"cuisine": "North Indian"}).json()["match_note"]
+    assert "cuisine: North Indian" in note and "South Indian" in note

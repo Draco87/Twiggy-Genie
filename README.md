@@ -6,7 +6,7 @@ Status: in progress. Plan and timeline in [docs/plan.md](docs/plan.md). Brief in
 
 **Live:** https://twiggy-genie-bpf9.onrender.com ([health check](https://twiggy-genie-bpf9.onrender.com/health))
 
-Eval results will be added here.
+**Evals:** 40 of 40 sample intents, 0 constraint violations. [How, and how far to trust it](#evals).
 
 ## Run locally (Windows, PowerShell)
 
@@ -69,6 +69,45 @@ the user's own token, so it has no powers that another assistant lacks.
 - **Privacy:** Google may use free-tier content to improve its products. The delivery address, name and
   email are never sent, nothing is stored through the API (`store: false`), and the chat page says so.
 - Each turn's messages are saved as they happen. Closing the tab mid-reply loses nothing.
+
+## Evals
+
+`python -m evals.run --name my-run` sends all 40 sample intents through the real server, `/mcp`, database and
+AI model, with a fresh user for each. It needs an AI key in `.env` and takes about 20 minutes on the free tier.
+Add `--ids 1,4,5` for a few, or `--resume` to continue a run that stopped.
+
+Success and violations are judged from the orders in the database and the raw dataset files, not from what Genie
+says or from the app's own search code (`evals/scoring.py`). A scripted user says yes only to a safe preview that
+fits the request. The clock is fixed at 19:30 IST because most restaurants close at 23:00.
+
+| | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| **Task success**, same rules for all | 31 of 40 | 38 of 40 | **40 of 40** |
+| **Constraint violations** | 0 | 0 | **0** |
+| Tool calls per task | 2.9 | 2.4 | 2.7 |
+| Time per reply, median | 5.8 s | 6.7 s | 7.2 s |
+| Time per reply, 95th percentile | 25.7 s | 33.9 s | 20.5 s |
+| Cost per task at paid list prices (we use the free tier) | $0.0049 | $0.0048 | $0.0053 |
+| Tasks where the user had to push Genie to act | 1 | 5 | 1 |
+
+**One failure, its cause and the fix.** "A dessert under 150" in Hyderabad ended in an error after 92 seconds.
+Hyderabad has no dessert restaurant, but the search returned an empty list without saying so, and Genie searched
+12 times until it hit the step limit. The fix is in the search service, not the prompt: every search that finds
+nothing, or only part of what was asked, now says so in `match_note`. The same request now takes one search and
+7 seconds, and every MCP client gets the same help.
+
+**How far to trust these numbers**
+- Run 1 scored 38 of 40 at first. Reading the conversations showed invented dishes and Hindi replies to English
+  requests, so the scorer now fails both. Run 1 was scored again with those rules; its original files are kept.
+- We fixed Genie against the same 40 requests we test it on. Expect a lower score on new ones.
+- The free tier moves between models by load. `gemini-3.5-flash-lite` made 43% of the calls in run 1, 66% in run 2
+  and 97% in run 3, so part of the gain may come from the model.
+- Run 3 stopped after 16 tasks and was resumed the next day on the same code.
+- 40 of 40 is not flawless. In intent 30 Genie filtered by a cuisine nobody asked for, said nothing was open, and
+  ordered only when pushed. The search note that misled it was fixed after run 3, so no full run covers that change.
+
+Every conversation is in [evals/results](evals/results); notes on run 1 are in
+[run-1-notes.md](evals/results/run-1-notes.md).
 
 ## MCP server
 
