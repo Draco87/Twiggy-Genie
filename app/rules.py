@@ -29,6 +29,14 @@ _CITY_ALIASES = {
 }
 
 
+_CITY_RE = re.compile(r"\b(" + "|".join(sorted(_CITY_ALIASES, key=len, reverse=True)) + r")\b", re.IGNORECASE)
+
+
+def take_cities(text: str) -> tuple[str, set[str]]:
+    """"Chennai breakfast" -> (" breakfast", {"Chennai"})."""
+    return _CITY_RE.sub(" ", text), {_CITY_ALIASES[m.lower()] for m in _CITY_RE.findall(text)}
+
+
 def normalise_city(raw: str) -> str:
     city = _CITY_ALIASES.get(raw.strip().lower())
     if not city:
@@ -166,6 +174,13 @@ def within_hours(hours: str, now: datetime) -> bool:
     if start <= end:
         return start <= t < end
     return t >= start or t < end  # e.g. 18:00-02:00
+
+
+def next_opening(all_hours: list[str], now: datetime) -> str | None:
+    """The next opening time, "HH:MM" IST, among places that are closed now."""
+    t = now.astimezone(IST).time().replace(tzinfo=None)
+    starts = [_parse_hours(h)[0] for h in all_hours]
+    return min(starts, key=lambda s: (s <= t, s)).strftime("%H:%M") if starts else None
 
 
 def is_open_now(is_open_flag: bool, hours: str, now: datetime) -> bool:

@@ -91,6 +91,29 @@ dialog::backdrop { background: rgb(13 40 30 / .5); }
 .order li[aria-current] { font-weight: 700; }
 .order .link { color: #fff; justify-self: start; padding-left: 0; text-decoration: underline; }
 
+/* browse */
+.pick { border: 1px solid #a9b5ac; background: var(--paper); border-radius: 99px; padding: .3rem .8rem; font-size: .9rem; }
+.pick:hover { border-color: var(--leaf); }
+.pick[aria-pressed=true] { background: var(--leaf); border-color: var(--leaf); color: #fff; }
+.welcome h3 { margin-top: .8rem; }
+dialog.browse { width: min(640px, calc(100vw - 2rem)); height: min(720px, calc(100dvh - 2rem)); }
+dialog.browse[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 1rem; }
+.browse header { display: flex; justify-content: space-between; align-items: start; gap: 1rem; }
+.places { overflow-y: auto; display: grid; align-content: start; }
+.place { border-top: 1px solid var(--line); }
+.place summary { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .75rem .25rem; cursor: pointer; }
+.place summary::before { content: "+"; color: var(--leaf); font-weight: 700; width: .8rem; }
+.place[open] summary::before { content: "−"; }
+.place summary b { flex: 1; font-weight: 600; }
+.place ul { display: grid; gap: .5rem; padding: 0 .25rem 1rem 1.8rem; }
+.place li { display: grid; grid-template-columns: 1fr auto auto; gap: .8rem; align-items: center; }
+.add { border: 1px solid var(--leaf); color: var(--leaf); background: none; border-radius: 8px; padding: .25rem .8rem; font-weight: 600; }
+.add:hover:not(:disabled) { background: var(--leaf); color: #fff; }
+.browse footer { display: grid; gap: .6rem; }
+.browse .row.end { align-items: center; min-height: 2.8rem; }
+.swap { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .4rem .8rem; }
+.swap p { flex: 1 1 240px; }
+
 /* cart */
 .cart { background: var(--paper); border-left: 1px solid var(--line); padding: 1.5rem 1.25rem; overflow-y: auto; display: grid; gap: .9rem; align-content: start; }
 .from { font-size: .9rem; color: var(--soft); }

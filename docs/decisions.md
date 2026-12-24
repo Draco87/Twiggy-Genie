@@ -53,3 +53,7 @@ Two lines a day. Feeds the walkthrough answers.
 - Fixes go into the services where possible (search explains empty results, allergens named in a query are excluded), because the hidden tests bring their own AI and never see our prompt.
 - A consent flag sent too early (`confirm_high_value`, `accept_over_budget`) is dropped, not refused. The server then returns the error that makes Genie ask the user, and the gate records that the question was asked.
 - Known limit: the model sometimes adds a filter nobody asked for. `match_note` now names the filters used.
+
+### Breakfast and browsing (found by using the app)
+- "Chennai breakfast" found nothing: no dish is called breakfast, the profile's city was Pune, and nothing opens before 10:00. Search now maps breakfast to dishes such as idli and dosa, says which city it covered, and says when places open.
+- Browsing by cuisine was added next to the chat. It uses the same services, so it shows only dishes that fit the user's diet and allergens. Ordering still goes through Genie's preview and yes.

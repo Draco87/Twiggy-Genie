@@ -12,7 +12,7 @@ export function Bill({ pricing }) {
   );
 }
 
-export default function Cart({ cart, setCart }) {
+export default function Cart({ cart, setCart, onReview }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const setQuantity = async (dish_id, quantity) => {
@@ -31,7 +31,7 @@ export default function Cart({ cart, setCart }) {
     <aside className="cart" aria-label="Your cart">
       <h2>Your cart</h2>
       {empty ? (
-        <p className="small">Nothing here yet. Ask Genie for something and it will show up as it's added.</p>
+        <p className="small">Nothing here yet. Ask Genie for something, or browse by cuisine.</p>
       ) : (
         <>
           <p className="from">{cart.restaurant.name} · about {cart.eta_minutes} min</p>
@@ -50,6 +50,7 @@ export default function Cart({ cart, setCart }) {
           </ul>
           {cart.warnings.map((w) => <p key={w} className="error">{w}</p>)}
           <Bill pricing={cart.pricing} />
+          <button className="btn" onClick={onReview}>Review with Genie</button>
         </>
       )}
       {error && <p className="error" role="alert">{error}</p>}

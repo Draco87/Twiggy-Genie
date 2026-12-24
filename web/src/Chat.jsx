@@ -108,7 +108,7 @@ function OrderCard({ order: first }) {
   );
 }
 
-export default function Chat({ cart, onCartChange }) {
+export default function Chat({ cart, onCartChange, ask, place, onBrowse }) {
   const [items, dispatch] = useReducer(reduce, []);
   const [conversation, setConversation] = useState(null);
   const [draft, setDraft] = useState("");
@@ -116,6 +116,8 @@ export default function Chat({ cart, onCartChange }) {
   const [provider, setProvider] = useState(null);
   const end = useRef(null);
   const box = useRef(null);
+  const [cuisines, setCuisines] = useState([]);
+  useEffect(() => { api("GET", "/cuisines").then((r) => setCuisines(r.cuisines)).catch(() => {}); }, [place]);
 
   useEffect(() => {
     api("GET", "/chat/latest")
@@ -145,6 +147,12 @@ export default function Chat({ cart, onCartChange }) {
       box.current?.focus();
     }
   };
+  const asked = useRef(ask);
+  useEffect(() => {
+    if (busy || !ask || asked.current === ask) return;
+    asked.current = ask;
+    say(ask.text);
+  }, [ask, busy]);
   const startOver = () => { setConversation(null); dispatch({ type: "reset", events: [] }); };
 
   // Only the newest preview can be confirmed, and only as the next message.
@@ -164,6 +172,14 @@ export default function Chat({ cart, onCartChange }) {
           <div className="welcome">
             <h2>What do you feel like eating?</h2>
             {IDEAS.map((t) => <button key={t} className="idea" onClick={() => say(t)}>{t}</button>)}
+            {cuisines.length > 0 && (
+              <>
+                <h3>Or browse by cuisine</h3>
+                <div className="chips">
+                  {cuisines.map((c) => <button key={c.cuisine} className="pick" onClick={() => onBrowse(c.cuisine)}>{c.cuisine}</button>)}
+                </div>
+              </>
+            )}
           </div>
         )}
         {items.map((i, n) => {

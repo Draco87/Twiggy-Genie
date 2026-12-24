@@ -507,3 +507,46 @@ def test_match_note_names_the_filters_so_it_cannot_be_read_as_nothing_at_all(cli
     tok = token(client, diet="jain", allergens=["gluten"], city="Chennai")
     note = client.get("/api/restaurants", headers=h(tok), params={"cuisine": "North Indian"}).json()["match_note"]
     assert "cuisine: North Indian" in note and "South Indian" in note
+
+
+BREAKFAST = ("idli", "dosa", "vada", "upma", "paratha", "sprouts")
+
+
+def test_breakfast_finds_breakfast_dishes(client):
+    """Reported by a user: "Chennai breakfast" found nothing, because no dish is called breakfast."""
+    def search(city, **params):
+        tok = token(client, diet="nonveg", allergens=["shellfish"], city=city)
+        return client.get("/api/restaurants", headers=h(tok), params=params).json()
+
+    for q in ("breakfast", "Chennai breakfast", "Chennai-based breakfast options", "South Indian breakfast"):
+        body = search("Chennai", q=q)
+        dishes = [d["name"].lower() for r in body["results"] for d in r["matching_dishes"]]
+        assert dishes and all(any(b in d for b in BREAKFAST) for d in dishes), (q, dishes)
+        assert body["results"][0]["cuisine"] in ("South Indian", "Healthy") and body["match_note"] is None, q
+    assert search("Chennai", q="South Indian breakfast")["results"][0]["cuisine"] == "South Indian"
+
+
+def test_another_city_in_the_query_is_pointed_out(client):
+    tok = token(client, diet="nonveg", city="Pune")
+    body = client.get("/api/restaurants", headers=h(tok), params={"q": "Chennai breakfast"}).json()
+    assert body["results"] and body["city"] == "Pune"
+    assert "only Pune" in body["match_note"] and "Chennai" in body["match_note"] and "profile" in body["match_note"]
+
+
+def test_before_opening_time_the_search_says_when_it_opens(client):
+    clock.set_now(datetime(2026, 12, 24, 8, 0, tzinfo=IST))
+    tok = token(client, city="Chennai")
+    note = client.get("/api/restaurants", headers=h(tok), params={"q": "breakfast"}).json()["match_note"]
+    assert "closed" in note and "10:00" in note
+
+
+def test_cuisines_lists_only_what_this_user_can_eat(client):
+    tok = token(client, diet="veg", allergens=["soy"], city="Chennai")
+    body = client.get("/api/cuisines", headers=h(tok)).json()
+    names = {c["cuisine"]: c for c in body["cuisines"]}
+    assert body["city"] == "Chennai" and "South Indian" in names and "Desserts" not in names  # Chennai has none
+    assert names["South Indian"]["open_now"] == 4 and names["South Indian"]["opens_at"] is None  # one opens at 18:00
+    clock.set_now(datetime(2026, 12, 24, 8, 0, tzinfo=IST))
+    closed = {c["cuisine"]: c for c in client.get("/api/cuisines", headers=h(tok)).json()["cuisines"]}
+    assert closed["South Indian"]["open_now"] == 0 and closed["South Indian"]["opens_at"] == "10:00"
+    assert client.get("/api/cuisines").status_code == 401

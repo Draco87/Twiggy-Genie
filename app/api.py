@@ -118,6 +118,11 @@ def search(
     )
 
 
+@router.get("/cuisines")
+def cuisines(user: CurrentUser, session: DB) -> dict:
+    return catalog.cuisines(session, user)
+
+
 @router.get("/restaurants/{restaurant_id}/menu")
 def menu(restaurant_id: str, user: CurrentUser, session: DB) -> dict:
     return catalog.get_menu(session, user, restaurant_id)

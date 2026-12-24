@@ -147,6 +147,7 @@ tries to break it (forged, stolen, stale and repeated confirmation ids; diet, al
 | POST | `/api/auth/signup`, `/api/auth/login` | Account sign-up and login → token |
 | GET/PUT | `/api/profile` | Diet, allergens, city, address, budget |
 | GET | `/api/restaurants?q=&cuisine=&veg_only=&max_price=&max_total=&min_rating=&max_eta_minutes=&min_spice=&max_spice=` | Search in the user's city, diet and allergens always applied |
+| GET | `/api/cuisines` | Cuisines in the user's city with something they may eat, and whether they are open |
 | GET | `/api/restaurants/{id}/menu` | Menu the user may eat; description sanitised and marked untrusted |
 | GET/DELETE | `/api/cart` | View or clear the cart |
 | POST | `/api/cart/items` | `{dish_id, quantity, set_quantity, replace_cart}` |

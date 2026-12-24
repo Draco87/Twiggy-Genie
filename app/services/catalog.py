@@ -19,7 +19,10 @@ _STOPWORDS = {
     # taste, diet and Hinglish filler: handled by filters and the profile, never part of a dish search
     "not", "non", "less", "without", "kam", "spicy", "teekha", "mild", "light", "veg", "vegetarian", "nonveg", "vegan", "jain", "free",
     "tasty", "delicious", "quick", "fast", "cheap", "delivered", "delivery", "kuch", "chahiye", "khana",
+    "based", "style", "option", "options", "meal", "meals", "city", "local", "open", "now",
 }
+# No dish is called "breakfast", so the word stands for the dishes people eat then.
+_BREAKFAST = ("idli", "dosa", "vada", "upma", "paratha", "sprouts")
 _SPICY, _MILD = {"spicy", "teekha"}, {"mild", "light"}
 _SWEET = {"sweet", "meetha", "mithai"}
 
@@ -38,6 +41,10 @@ def _take_allergens(query: str | None) -> tuple[str | None, list[str]]:
 
     rest = _AVOID.sub(take, query or "")
     return (rest.strip() or None) if avoid else (query or None), sorted(avoid)
+
+
+def _has(word: str, text: str) -> bool:
+    return any(b in text for b in _BREAKFAST) if word == "breakfast" else word in text
 
 
 def _query_words(query: str | None) -> list[str]:
@@ -99,7 +106,7 @@ def _collect(restaurants: list[Restaurant], user: User, now, f: dict) -> tuple[l
 
         matches = []
         for d in r.dishes:
-            score = sum(w in d.name.lower() for w in words) + restaurant_hit
+            score = sum(_has(w, d.name.lower()) for w in words) + restaurant_hit
             if words and score == 0:
                 continue
             ok, why = _user_can_eat(user, d, f["exclude_allergens"])
@@ -165,9 +172,13 @@ def _match_note(restaurants: list[Restaurant], user: User, now, f: dict, found: 
             named = set(re.findall(r"[a-z]+", r.name.lower())) <= set(re.findall(r"[a-z]+", f["query"].lower()))
             return f"{d.name} {r.cuisine} {r.name if named else ''}".lower()
 
-        whole = not words or any(all(w in text(d, x["r"]) for w in words) for x in found for _, d in x["matches"])
+        whole = not words or any(all(_has(w, text(d, x["r"])) for w in words) for x in found for _, d in x["matches"])
         return None if whole else (f"Nothing matches all of '{f['query']}'. These match only part of it: "
                                    "offer them as alternatives, not as what was asked for.")
+    if not any(rules.is_open_now(r.is_open, r.open_hours, now) for r in restaurants):
+        opens = rules.next_opening([r.open_hours for r in restaurants if r.is_open], now)
+        return (f"Every restaurant in {user.city} is closed now. The first ones open at {opens} IST. "
+                "Do not search again: tell the user when to come back.")
     everything, _ = _collect(restaurants, user, now, {k: None for k in f} | {"include_closed": False})
     cuisines = ", ".join(sorted({x["r"].cuisine for x in everything}))
     used = "; ".join(f"{k}: {v}" for k, v in f.items() if v and k not in ("exclude_allergens", "include_closed"))
@@ -195,6 +206,8 @@ def search_restaurants(
     """Restaurants in the user's city with the dishes this user may eat that match the filters."""
     now = clock.now()
     query, avoid = _take_allergens(query)
+    query, cities = rules.take_cities(query or "")
+    query = query.strip(" -,") or None
     if avoid:
         exclude_allergens = sorted({*(exclude_allergens or []), *avoid})
     said = set(re.findall(r"[a-z]+", (query or "").lower()))
@@ -226,16 +239,36 @@ def search_restaurants(
         "matching_dishes": [_dish_view(d, x["travel"]) for _, d in x["matches"][:5]],
     } for x in found[:max(1, min(limit, 20))]]
 
+    note = _match_note(restaurants, user, now, f, found)
+    if cities - {user.city}:
+        note = (f"This covers only {user.city}, the city in the user's profile, not {', '.join(sorted(cities - {user.city}))}. "
+                "Say so: only the user can change the city, in their profile. " + (note or "")).strip()
     return {
         "city": user.city,
         "applied": {"diet": user.diet, "allergens": user.allergens or [],
                     "extra_excluded_allergens": exclude_allergens or []},
         "results": results,
         "hidden_for_safety": {"by_diet": hidden["diet"], "by_allergen": hidden["allergen"]},
-        "match_note": _match_note(restaurants, user, now, f, found),
+        "match_note": note,
         "relax_suggestions": [] if results else _relaxations(restaurants, user, now, f),
         "note": f"price is the menu price; total_for_one adds the ₹{rules.DELIVERY_FEE} delivery fee and 5% tax.",
     }
+
+
+def cuisines(session: Session, user: User) -> dict:
+    """Cuisines in the user's city with something they may eat, for browsing."""
+    now = clock.now()
+    groups: dict[str, list[Restaurant]] = {}
+    for r in session.scalars(select(Restaurant).where(Restaurant.city == user.city, Restaurant.is_open)
+                             .options(selectinload(Restaurant.dishes))):
+        if any(_user_can_eat(user, d)[0] for d in r.dishes):
+            groups.setdefault(r.cuisine, []).append(r)
+    out = []
+    for name, group in sorted(groups.items()):
+        n = sum(rules.is_open_now(r.is_open, r.open_hours, now) for r in group)
+        out.append({"cuisine": name, "restaurants": len(group), "open_now": n,
+                    "opens_at": None if n else rules.next_opening([r.open_hours for r in group], now)})
+    return {"city": user.city, "cuisines": out}
 
 
 def get_restaurant(session: Session, restaurant_id: str) -> Restaurant:
