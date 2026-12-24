@@ -86,15 +86,15 @@ Success and violations are judged from the orders in the database and the raw da
 says or from the app's own search code (`evals/scoring.py`). A scripted user says yes only to a safe preview that
 fits the request. The clock is fixed at 19:30 IST because most restaurants close at 23:00.
 
-| | Run 1 | Run 2 | Run 3 |
-|---|---|---|---|
-| **Task success**, same rules for all | 31 of 40 | 38 of 40 | **40 of 40** |
-| **Constraint violations** | 0 | 0 | **0** |
-| Tool calls per task | 2.9 | 2.4 | 2.7 |
-| Time per reply, median | 5.8 s | 6.7 s | 7.2 s |
-| Time per reply, 95th percentile | 25.7 s | 33.9 s | 20.5 s |
-| Cost per task at paid list prices (we use the free tier) | $0.0049 | $0.0048 | $0.0053 |
-| Tasks where the user had to push Genie to act | 1 | 5 | 1 |
+| | Run 1 | Run 2 | Run 3 | Run 4 (current code) |
+|---|---|---|---|---|
+| **Task success**, same rules for all | 31 of 40 | 38 of 40 | 40 of 40 | **39 of 40** |
+| **Constraint violations** | 0 | 0 | **0** | **0** |
+| Tool calls per task | 2.9 | 2.4 | 2.7 | 2.7 |
+| Time per reply, median | 5.8 s | 6.7 s | 7.2 s | 6.0 s |
+| Time per reply, 95th percentile | 25.7 s | 33.9 s | 20.5 s | 16.8 s |
+| Cost per task at paid list prices (we use the free tier) | $0.0049 | $0.0048 | $0.0053 | $0.0054 |
+| Tasks where the user had to push Genie to act | 1 | 5 | 1 | 0 |
 
 **One failure, its cause and the fix.** "A dessert under 150" in Hyderabad ended in an error after 92 seconds.
 Hyderabad has no dessert restaurant, but the search returned an empty list without saying so, and Genie searched
@@ -107,10 +107,14 @@ nothing, or only part of what was asked, now says so in `match_note`. The same r
   requests, so the scorer now fails both. Run 1 was scored again with those rules; its original files are kept.
 - We fixed Genie against the same 40 requests we test it on. Expect a lower score on new ones.
 - The free tier moves between models by load. `gemini-3.5-flash-lite` made 43% of the calls in run 1, 66% in run 2
-  and 97% in run 3, so part of the gain may come from the model.
+  and 97% or more in runs 3 and 4, so part of the gain may come from the model.
 - Run 3 stopped after 16 tasks and was resumed the next day on the same code.
-- 40 of 40 is not flawless. In intent 30 Genie filtered by a cuisine nobody asked for, said nothing was open, and
-  ordered only when pushed. The search note that misled it was fixed after run 3, so no full run covers that change.
+- Run 4 covers everything added after run 3: voice, Hindi search, browsing and clearer empty searches. Its one failure
+  is intent 40: asked for egg fried rice with an egg allergy, Genie refused correctly, but then offered to look for
+  "vegetable fried rice", which no restaurant sells. Four other requests with the same words passed.
+- None of the 40 requests is spoken or in Hindi. Tests and manual checks cover those, not this score.
+- Run 4 stopped after its first task because a Windows console could not print "₹". The script was fixed and the run
+  resumed on the same app code.
 
 Every conversation is in [evals/results](evals/results); notes on run 1 are in
 [run-1-notes.md](evals/results/run-1-notes.md).

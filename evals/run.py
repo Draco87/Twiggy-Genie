@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import statistics
 import tempfile
+import sys
 import threading
 import time
 
@@ -171,6 +172,7 @@ def main() -> None:
                     help="score a saved run again with today's rules, into NAME-rescored.md; NAME stays as it is")
     ap.add_argument("--pace", type=float, default=12, help="most model calls per minute, on average")
     args = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")  # a Windows console cannot print ₹ otherwise
     RESULTS.mkdir(exist_ok=True)
     path = RESULTS / f"{args.name}.json"
     if args.rescore:
