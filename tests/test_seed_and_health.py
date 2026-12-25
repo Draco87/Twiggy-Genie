@@ -33,3 +33,17 @@ def test_closed_and_late_night_restaurants_present(client):
         rs = s.query(Restaurant).all()
         assert sum(not r.is_open for r in rs) == 9
         assert sum(r.open_hours == "18:00-02:00" for r in rs) == 12
+
+
+def test_health_does_not_keep_the_database_awake(client, monkeypatch):
+    from app import main
+
+    reads = []
+    monkeypatch.setattr(main, "_health", {})
+    monkeypatch.setattr(main, "counts", lambda session: reads.append(1) or {"restaurants": 120, "dishes": 3000})
+    for _ in range(5):
+        assert client.get("/health").json()["dishes"] == 3000
+    assert len(reads) == 1
+    main._health["at"] -= main.HEALTH_DB_EVERY + 1
+    client.get("/health")
+    assert len(reads) == 2

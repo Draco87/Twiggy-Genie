@@ -1,4 +1,5 @@
 """Twiggy service: one FastAPI app for the API, /mcp, the agent and the web UI."""
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
@@ -21,8 +22,16 @@ async def service_error_handler(request: Request, exc: ServiceError) -> JSONResp
     return JSONResponse(status_code=exc.status, content={"error": exc.to_dict()}, headers=headers)
 
 
+HEALTH_DB_EVERY = 3600  # seconds
+_health: dict = {}
+
+
 def health(session: Session = Depends(get_session)) -> dict:
-    return {"status": "ok", "db": engine.dialect.name, **counts(session)}
+    """Render calls this every few seconds. Reading the database each time would never let Neon rest, and its free
+    hours would run out in about 17 days, so the counts are reread at most once an hour."""
+    if not _health or time.monotonic() - _health["at"] > HEALTH_DB_EVERY:
+        _health.update(at=time.monotonic(), counts=counts(session))
+    return {"status": "ok", "db": engine.dialect.name, **_health["counts"]}
 
 
 def create_app() -> FastAPI:

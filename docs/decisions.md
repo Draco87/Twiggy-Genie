@@ -69,3 +69,6 @@ Two lines a day. Feeds the walkthrough answers.
 
 ### Cuisines nobody can order from
 - Chennai's only North Indian restaurant (R078) has `is_open: false`. The dataset is not ours to change, so orders stay refused, but the cuisine is listed as "not taking orders" instead of being left out, and an empty search says which restaurant would have fitted and why it cannot be used.
+- Staying on Render's free plan. Found that `/health` read the database on every call and Render calls it every few
+  seconds, so Neon could never sleep while the app was awake: about 186 of its 100 free hours in a full month. The
+  counts are now reread at most once an hour.
