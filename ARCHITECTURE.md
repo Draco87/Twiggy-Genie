@@ -5,7 +5,7 @@ All of them end in the same service layer, and every safety rule lives there. **
 hostile, without an unsafe order going through.**
 
 ```mermaid
-flowchart LR
+flowchart TB
   Browser["Web app (React)<br/>chat, voice, browse, cart"]
   Other["Any MCP client<br/>Claude, Cursor, hidden tests"]
   LLM["Gemini or Claude"]
@@ -63,7 +63,7 @@ sequenceDiagram
 
   U->>A: something spicy under 300
   A->>S: search_restaurants, add_to_cart
-  S-->>A: only safe dishes; cart version goes up
+  S-->>A: only safe dishes, new cart version
   A->>S: preview_order(max_total 300)
   S->>S: check diet, allergens, hours, city, budget
   S->>D: save confirmation id
