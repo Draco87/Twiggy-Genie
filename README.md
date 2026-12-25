@@ -9,6 +9,16 @@ orders only after your yes. Built for India AI Open, Round 2.
 
 ![Genie finds a dish, shows the preview and waits for a yes](docs/screenshot.jpg)
 
+## Test logins
+
+| Email | Password | Profile |
+|---|---|---|
+| `veg@twiggy.example` | `twiggy-demo-2026` | Vegetarian, no peanuts, Bengaluru, ₹500 budget |
+| `nonveg@twiggy.example` | `twiggy-demo-2026` | Non-veg, no allergies, Mumbai, ₹800 budget |
+
+Everyone who uses a demo login shares its cart, orders and chat. For a private user, choose **Try it without an
+account** or sign up. For MCP and API tests, [get a token](#get-a-test-token) instead; each one is a fresh user.
+
 ## Try it in a minute
 
 1. Open the live app and choose **Try it without an account**. The free host sleeps when idle: if you see
@@ -18,21 +28,21 @@ orders only after your yes. Built for India AI Open, Round 2.
 
 Most restaurants in the dataset are open from 10 AM to 11 PM Indian time. No real food or money is involved.
 
-## What is built
+## Feature status
 
-| Requirement | Where to look |
-|---|---|
-| M1 Sign-up, login, profile, one user per cart and order | `app/services/auth.py`, `app/security.py` |
-| M2 Search, menus, cart, order lifecycle | `app/services/` |
-| M3 MCP server, 8 typed tools, a token per user | `app/mcp_server.py`, [how to connect](#mcp-server) |
-| M4 Genie: several-turn edits, one clarifying question, preview then yes | `app/agent/`, [how it decides](ARCHITECTURE.md#genie-the-agent) |
-| M5 Guardrails in code | `app/rules.py`, `app/services/`, [the full list](ARCHITECTURE.md#guardrails) |
-| M6 Evals: **39 of 40** tasks, **0** constraint violations | `evals/`, [results and their limits](#evals) |
-| G1 Streaming replies with visible tool calls | The chat |
-| Bonus: voice in and out, Hinglish and Hindi | The mic button, [details](#voice-and-hinglish) |
-
-Not built: preference memory (G2), order updates pushed into the chat (G3; the order card refreshes every 15 seconds),
-group orders and weather suggestions.
+| Feature | Status | Where to look |
+|---|---|---|
+| M1 Sign-up, login, profile, one user per cart and order | Done | `app/services/auth.py`, `app/security.py` |
+| M2 Search, menus, cart, order lifecycle | Done | `app/services/` |
+| M3 MCP server, 8 typed tools, a token per user | Done | `app/mcp_server.py`, [how to connect](#mcp-server) |
+| M4 Genie: several-turn edits, one clarifying question, preview then yes | Done | `app/agent/`, [how it decides](ARCHITECTURE.md#genie-the-agent) |
+| M5 Guardrails in code | Done | `app/rules.py`, `app/services/`, [the full list](ARCHITECTURE.md#guardrails) |
+| M6 Evals: **39 of 40** tasks, **0** constraint violations | Done | `evals/`, [results and their limits](#evals) |
+| G1 Streaming replies with visible tool calls | Done | The chat |
+| Bonus: voice in and out, Hinglish and Hindi | Done | The mic button, [details](#voice-and-hinglish) |
+| G2 Preference memory | Not built | |
+| G3 Order updates pushed into the chat | Partly | The order card in the chat refreshes itself every 15 seconds; it is not pushed |
+| Bonus: group orders, time or weather suggestions | Not built | |
 
 ## Run locally
 
@@ -208,3 +218,23 @@ Errors are always `{"error": {"code", "reason", "next_step"}}`.
 2. In Render: New → Blueprint, pick this repo. It reads `render.yaml`.
 3. Set `DATABASE_URL` and `GEMINI_API_KEY` in the Render dashboard when asked. Without the key everything but the chat works.
 4. After deploy, `https://<your-app>.onrender.com/health` should show 120 restaurants and 3,000 dishes.
+
+## AI usage log
+
+This project was built with heavy AI help. **Claude Code (Claude Opus 5.6) wrote nearly all of the code, tests and
+documents**, working from the brief, a day-by-day plan and my instructions. Every commit carries a
+`Co-Authored-By: Claude` line.
+
+| Date | What AI did | What I did or decided |
+|---|---|---|
+| 21 Dec | Database schema, sign-in, commerce API, safety rules and tests | Supplied the brief, build plan and dataset, created the repo |
+| 23 Dec | MCP server, Genie, web app, deployment files, eval script and runs 1 and 2 | Created the Neon, Render and Gemini accounts and keys, chose Gemini's free tier over a paid model, asked for the eval failures to be fixed and rerun |
+| 24 Dec | Eval fixes, browsing by cuisine, voice, Hindi and Hinglish | Tested the live app; found that Chennai breakfast searches came back empty and that North Indian food was missing there; asked for both to be fixed |
+| 25 Dec | ARCHITECTURE.md, README, checks of setup and secrets, test with Claude Code as an outside assistant | Chose to stay on free hosting, brought in the submission checklist |
+
+**AI inside the product:** Genie runs on Google Gemini (free tier), with Claude as an alternative. Voice uses the
+browser's own speech service. AI does not score the evals; code does.
+
+**How AI-written work was checked:** automated tests for every safety rule, evals scored from the database, attack
+checks on the live site, and trying the app by hand. AI made mistakes along the way, and the ones that
+mattered are written up in [docs/decisions.md](docs/decisions.md) and the [eval notes](evals/results/run-1-notes.md).

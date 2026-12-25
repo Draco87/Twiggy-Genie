@@ -47,3 +47,22 @@ def test_health_does_not_keep_the_database_awake(client, monkeypatch):
     main._health["at"] -= main.HEALTH_DB_EVERY + 1
     client.get("/health")
     assert len(reads) == 2
+
+
+def test_demo_logins_work_and_reset_on_startup(client):
+    from app.db import SessionLocal
+    from app.seed import DEMO_PASSWORD, DEMO_USERS, seed_demo_users
+
+    for profile in DEMO_USERS:
+        with SessionLocal() as s:
+            seed_demo_users(s)
+        r = client.post("/api/auth/login", json={"email": profile["email"], "password": DEMO_PASSWORD})
+        assert r.status_code == 200, r.text
+        auth = {"Authorization": f"Bearer {r.json()['token']}"}
+        changed = client.put("/api/profile", json={"budget": 50}, headers=auth)
+        assert changed.status_code == 200, changed.text
+        with SessionLocal() as s:
+            seed_demo_users(s)  # what a restart does
+        me = client.get("/api/profile", headers=auth).json()
+        assert (me["diet"], me["allergens"], me["city"], me["budget"]) == (
+            profile["diet"], profile["allergens"], profile["city"], profile["budget"])

@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.config import DATA_DIR
 from app.db import Base, SessionLocal, engine
-from app.models import Dish, Restaurant
+from app.models import Dish, Restaurant, User
+from app.security import hash_password, verify_password
 
 RESTAURANT_FIELDS = (
     "id", "name", "city", "cuisine", "description", "lat", "lng",
@@ -19,6 +20,15 @@ RESTAURANT_FIELDS = (
 DISH_FIELDS = (
     "id", "restaurant_id", "name", "veg_type", "jain_friendly", "spice_level",
     "allergens", "price", "prep_minutes", "rating",
+)
+
+# Public logins for reviewers, listed in the README. Not secrets: they open demo accounts only.
+DEMO_PASSWORD = "twiggy-demo-2026"
+DEMO_USERS = (
+    {"email": "veg@twiggy.example", "name": "Demo Veg", "diet": "veg", "allergens": ["peanut"],
+     "city": "Bengaluru", "budget": 500},
+    {"email": "nonveg@twiggy.example", "name": "Demo Non-veg", "diet": "nonveg", "allergens": [],
+     "city": "Mumbai", "budget": 800},
 )
 
 
@@ -45,6 +55,21 @@ def seed(session: Session) -> dict[str, int]:
     return {"restaurants": len(new_r), "dishes": len(new_d)}
 
 
+def seed_demo_users(session: Session) -> None:
+    """Create the demo logins, and undo profile changes left by earlier visitors."""
+    for profile in DEMO_USERS:
+        user = session.scalar(select(User).where(User.email == profile["email"]))
+        if user is None:
+            user = User()
+            session.add(user)
+        for k, v in profile.items():
+            setattr(user, k, v)
+        if not user.password_hash or not verify_password(DEMO_PASSWORD, user.password_hash):
+            user.password_hash = hash_password(DEMO_PASSWORD)
+        user.address = user.lat = user.lng = None
+    session.commit()
+
+
 def counts(session: Session) -> dict[str, int]:
     return {
         "restaurants": session.scalar(select(func.count()).select_from(Restaurant)),
@@ -59,7 +84,9 @@ def init_db() -> dict[str, int]:
             c.execute(text("ALTER TABLE confirmations ADD COLUMN IF NOT EXISTS "
                            "high_value_asked_at TIMESTAMPTZ"))
     with SessionLocal() as session:
-        return seed(session)
+        added = seed(session)
+        seed_demo_users(session)
+        return added
 
 
 if __name__ == "__main__":
