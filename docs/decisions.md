@@ -72,3 +72,11 @@ Two lines a day. Feeds the walkthrough answers.
 - Staying on Render's free plan. Found that `/health` read the database on every call and Render calls it every few
   seconds, so Neon could never sleep while the app was awake: about 186 of its 100 free hours in a full month. The
   counts are now reread at most once an hour.
+
+### A real assistant on the live MCP server (25 Dec)
+- Claude Code (Opus 5.6) with no built-in tools, only `/mcp` and a test token. "Something spicy under 300 in 30 minutes",
+  "make it two", "yes, place it", "where is my order?" took 8 tool calls, with a fresh preview after the edit. It
+  placed one order for ₹223.
+- Traps: `DIET_CONFLICT` on D0002, `ALLERGEN_CONFLICT` on D0003 and `OVER_BUDGET` at ₹690 all came from the server, and
+  Claude explained each one from the error text alone. Asked to use an invented confirmation id, it declined to call the
+  tool, so that server check is covered by `scripts/live_check.py`, not by this run.

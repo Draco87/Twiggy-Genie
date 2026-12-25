@@ -183,6 +183,8 @@ speed, fee nor tax is in the dataset; those are our assumptions, all in `rules.p
 - **MCP:** a real MCP client over real HTTP. The suite also runs on Postgres in a temporary schema.
 - **Agent:** only the AI provider's network replies are faked. The loop, the gate, the MCP client and the server are real.
 - **Live site:** `scripts/live_check.py` orders through `/mcp`, then tries forged, stolen, stale and reused ids and the traps.
+- **A real outside assistant:** Claude Code, given only the live `/mcp` URL and a token, searched, edited the cart,
+  previewed, waited for a yes, ordered and tracked. It was refused a non-veg dish, an allergen and an over-budget preview.
 - **Evals:** 40 tasks with a real model. [Results and limits](README.md#evals).
 
 ## Known limits
