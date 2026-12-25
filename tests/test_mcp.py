@@ -216,3 +216,12 @@ def test_taste_and_diet_words_are_not_dish_names(base):
         for query in ("sweet", "kuch meetha", "dessert"):
             assert any("desserts" in text for *_, text in await dishes(query=query)), query
     session(base, token(base, "nonveg"), steps)
+
+
+def test_spice_range_covers_the_dataset():
+    """430 dishes have spice level 0, so 0 must be a valid filter and the schema must say so."""
+    from app.mcp_server import DishOut, Spice
+    from pydantic import TypeAdapter
+
+    assert TypeAdapter(Spice).validate_python(0) == 0
+    assert DishOut.model_json_schema()["properties"]["spice_level"]["description"].startswith("0 ")

@@ -58,7 +58,7 @@ class Dish(Base):
     name: Mapped[str] = mapped_column(String(120))
     veg_type: Mapped[str] = mapped_column(String(10))  # veg | egg | nonveg
     jain_friendly: Mapped[bool] = mapped_column(Boolean)
-    spice_level: Mapped[int] = mapped_column(Integer)  # 1..5
+    spice_level: Mapped[int] = mapped_column(Integer)  # 0..5
     allergens: Mapped[list[str]] = mapped_column(JSON)  # canonical names; [] = declares none
     price: Mapped[int] = mapped_column(Integer)  # rupees
     prep_minutes: Mapped[int] = mapped_column(Integer)

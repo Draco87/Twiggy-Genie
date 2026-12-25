@@ -107,7 +107,7 @@ def search(
     max_price: int | None = Query(None, ge=0), max_total: int | None = Query(None, ge=0),
     min_rating: float | None = Query(None, ge=0, le=5),
     max_eta_minutes: int | None = Query(None, ge=1),
-    min_spice: int | None = Query(None, ge=1, le=5), max_spice: int | None = Query(None, ge=1, le=5),
+    min_spice: int | None = Query(None, ge=0, le=5), max_spice: int | None = Query(None, ge=0, le=5),
     exclude_allergens: Annotated[list[str] | None, Query()] = None,
     include_closed: bool = False, limit: int = Query(10, ge=1, le=20),
 ) -> dict:

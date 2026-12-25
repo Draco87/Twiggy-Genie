@@ -39,7 +39,7 @@ class DishOut(BaseModel):
     total_for_one: int = Field(description="Price of one with delivery fee and tax, in rupees")
     veg_type: Literal["veg", "egg", "nonveg"]
     jain_friendly: bool
-    spice_level: int = Field(description="1 (mild) to 5 (very hot)")
+    spice_level: int = Field(description="0 (none) to 5 (very hot)")
     allergens: list[str]
     rating: float
     prep_minutes: int
@@ -204,7 +204,7 @@ WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world
 COMMIT = ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=False)
 
 Rupees = Annotated[int | None, Field(ge=1)]
-Spice = Annotated[int | None, Field(ge=1, le=5)]
+Spice = Annotated[int | None, Field(ge=0, le=5)]
 
 
 def build_server() -> MCPServer:
@@ -221,8 +221,8 @@ def build_server() -> MCPServer:
         max_total: Annotated[Rupees, Field(description="Highest total for one dish including delivery fee and tax. Use this for 'under 300'")] = None,
         min_rating: Annotated[float | None, Field(ge=0, le=5, description="Lowest restaurant rating")] = None,
         max_eta_minutes: Annotated[int | None, Field(ge=1, description="Delivered within this many minutes")] = None,
-        min_spice: Annotated[Spice, Field(description="Lowest spice level, 1-5. Use 3 for 'spicy'")] = None,
-        max_spice: Annotated[Spice, Field(description="Highest spice level, 1-5. Use 2 for 'mild'")] = None,
+        min_spice: Annotated[Spice, Field(description="Lowest spice level, 0-5. Use 3 for 'spicy'")] = None,
+        max_spice: Annotated[Spice, Field(description="Highest spice level, 0-5. Use 2 for 'mild'")] = None,
         exclude_allergens: Annotated[list[str] | None, Field(description="Allergens to avoid on top of the user's profile")] = None,
         include_closed: Annotated[bool, Field(description="Also list restaurants that are closed now")] = False,
         limit: Annotated[int, Field(ge=1, le=20)] = 5,

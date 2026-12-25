@@ -1,22 +1,55 @@
 # Twiggy Genie
 
-AI-first food ordering assistant with an MCP server, built for India AI Open, Round 2.
+Order food by chatting or talking, from Twiggy's own web app or from any AI assistant that speaks MCP. You say
+"something spicy under ₹300 in 30 minutes, no peanuts, I'm vegetarian". Genie finds it, checks it, shows a preview and
+orders only after your yes. Built for India AI Open, Round 2.
 
-Status: in progress. Plan and timeline in [docs/plan.md](docs/plan.md). Brief in [docs/brief.md](docs/brief.md).
+**[Open the live app](https://twiggy-genie-bpf9.onrender.com)** · [Architecture](ARCHITECTURE.md) ·
+[Eval results](#evals) · [Connect your assistant](#mcp-server) · [Decisions](docs/decisions.md)
 
-**Live:** https://twiggy-genie-bpf9.onrender.com ([health check](https://twiggy-genie-bpf9.onrender.com/health))
+![Genie finds a dish, shows the preview and waits for a yes](docs/screenshot.jpg)
 
-**Evals:** 40 of 40 sample intents, 0 constraint violations. [How, and how far to trust it](#evals).
+## Try it in a minute
 
-## Run locally (Windows, PowerShell)
+1. Open the live app and choose **Try it without an account**. The free host sleeps when idle: if you see
+   "Bad Gateway" or a slow first load, wait a minute and reload.
+2. Tap a suggestion, or type "something spicy under 300 in 30 minutes".
+3. Say "make it two", then "yes".
+
+Most restaurants in the dataset are open from 10 AM to 11 PM Indian time. No real food or money is involved.
+
+## What is built
+
+| Requirement | Where to look |
+|---|---|
+| M1 Sign-up, login, profile, one user per cart and order | `app/services/auth.py`, `app/security.py` |
+| M2 Search, menus, cart, order lifecycle | `app/services/` |
+| M3 MCP server, 8 typed tools, a token per user | `app/mcp_server.py`, [how to connect](#mcp-server) |
+| M4 Genie: several-turn edits, one clarifying question, preview then yes | `app/agent/`, [how it decides](ARCHITECTURE.md#genie-the-agent) |
+| M5 Guardrails in code | `app/rules.py`, `app/services/`, [the full list](ARCHITECTURE.md#guardrails) |
+| M6 Evals: **39 of 40** tasks, **0** constraint violations | `evals/`, [results and their limits](#evals) |
+| G1 Streaming replies with visible tool calls | The chat |
+| Bonus: voice in and out, Hinglish and Hindi | The mic button, [details](#voice-and-hinglish) |
+
+Not built: preference memory (G2), order updates pushed into the chat (G3; the order card refreshes every 15 seconds),
+group orders and weather suggestions.
+
+## Run locally
+
+You need Python 3.11 or newer and Git. No database, Node or AI key is needed to start. Windows PowerShell:
 
 ```powershell
+git clone https://github.com/Draco87/Twiggy-Genie.git
+cd Twiggy-Genie
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
 pytest -q
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --port 8000
 ```
+
+On macOS or Linux, use `python3 -m venv .venv` and `source .venv/bin/activate`; the rest is the same. The tests take
+about two minutes.
 
 Open http://localhost:8000 for the app. http://localhost:8000/health should report 120 restaurants and
 3,000 dishes.
@@ -173,5 +206,5 @@ Errors are always `{"error": {"code", "reason", "next_step"}}`.
 
 1. Create a Neon project and copy its connection string.
 2. In Render: New → Blueprint, pick this repo. It reads `render.yaml`.
-3. Set `DATABASE_URL` in the Render dashboard when asked.
+3. Set `DATABASE_URL` and `GEMINI_API_KEY` in the Render dashboard when asked. Without the key everything but the chat works.
 4. After deploy, `https://<your-app>.onrender.com/health` should show 120 restaurants and 3,000 dishes.
