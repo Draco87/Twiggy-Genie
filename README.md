@@ -141,9 +141,10 @@ fits the request. The clock is fixed at 19:30 IST because most restaurants close
 
 **One failure, its cause and the fix.** "A dessert under 150" in Hyderabad ended in an error after 92 seconds.
 Hyderabad has no dessert restaurant, but the search returned an empty list without saying so, and Genie searched
-12 times until it hit the step limit. The fix is in the search service, not the prompt: every search that finds
-nothing, or only part of what was asked, now says so in `match_note`. The same request now takes one search and
-7 seconds, and every MCP client gets the same help.
+12 times until it hit the step limit. The main fix is in the search service: every search that finds nothing, or
+only part of what was asked, now says so in `match_note`, so every MCP client gets the same help. Two smaller changes
+back it up: Genie may search at most 5 times per message, and its prompt tells it to believe the note. The same request
+took one search and 7 seconds in run 3, and two tool calls and 6 seconds in run 4.
 
 **How far to trust these numbers**
 - Run 1 scored 38 of 40 at first. Reading the conversations showed invented dishes and Hindi replies to English
