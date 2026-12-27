@@ -227,12 +227,12 @@ targets for each day, and used AI to organise it. I studied the data for better 
 idea of browsing by cuisine. **Claude Code (Claude Opus 5.6) assisted me with the coding** and helped me reach these goals
 faster. The table below shows who did what. Commits written with Claude carry a `Co-Authored-By: Claude` line.
 
-| Date | What AI did | What I did or decided |
-|---|---|---|
-| 21 Dec | Database schema, sign-in, commerce API, safety rules and tests | Supplied the brief, build plan and dataset, created the repo |
-| 23 Dec | MCP server, Genie, web app, deployment files, eval script and runs 1 and 2 | Created the Neon, Render and Gemini accounts and keys, chose Gemini's free tier over a paid model, asked for the eval failures to be fixed and rerun |
-| 24 Dec | Eval fixes, browsing by cuisine, voice, Hindi and Hinglish | Tested the live app; found that Chennai breakfast searches came back empty and that North Indian food was missing there; asked for both to be fixed |
-| 25 Dec | ARCHITECTURE.md, README, checks of setup and secrets, test with Claude Code as an outside assistant | Chose to stay on free hosting, brought in the submission checklist |
+| What AI did | What I did or decided |
+|---|---|
+| Database schema, sign-in, commerce API, safety rules and tests | Supplied the brief, build plan and dataset, created the repo |
+| MCP server, Genie, web app, deployment files, eval script and runs 1 and 2 | Created the Neon, Render and Gemini accounts and keys, chose Gemini's free tier over a paid model, asked for the eval failures to be fixed and rerun |
+| Eval fixes, browsing by cuisine, voice, Hindi and Hinglish | Tested the live app; found that Chennai breakfast searches came back empty and that North Indian food was missing there; asked for both to be fixed |
+| ARCHITECTURE.md, README, checks of setup and secrets, test with Claude Code as an outside assistant | Chose to stay on free hosting, brought in the submission checklist |
 
 **AI inside the product:** Genie runs on Google Gemini (free tier), with Claude as an alternative. Voice uses the
 browser's own speech service. AI does not score the evals; code does.
