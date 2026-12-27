@@ -222,9 +222,10 @@ Errors are always `{"error": {"code", "reason", "next_step"}}`.
 
 ## AI usage log
 
-This project was built with heavy AI help. **Claude Code (Claude Opus 5.6) wrote nearly all of the code, tests and
-documents**, working from the brief, a day-by-day plan and my instructions. Every commit carries a
-`Co-Authored-By: Claude` line.
+This project was built with heavy AI help. When I got the problem statement, I made a work plan for the whole week, with
+targets for each day, and used AI to organise it. I studied the data for better ways to group the food, which led to my
+idea of browsing by cuisine. **Claude Code (Claude Opus 5.6) assisted me with the coding** and helped me reach these goals
+faster. The table below shows who did what. Commits written with Claude carry a `Co-Authored-By: Claude` line.
 
 | Date | What AI did | What I did or decided |
 |---|---|---|
