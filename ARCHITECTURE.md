@@ -131,8 +131,9 @@ detail would change the order.
 
 This one is judgement, so it lives in the prompt. A wrong guess costs a sentence, not an order.
 
-**Fix the service, not the prompt.** When Genie kept searching for food that didn't exist, the fix was a
-`match_note` in the search result saying why nothing matched. Every assistant benefits, not only ours.
+**Fix the service first, then the prompt.** When Genie kept searching for food that didn't exist, the main fix was a
+`match_note` in the search result saying why nothing matched. Every assistant benefits, not only ours. Genie also got
+a limit of 5 searches per message and a prompt line telling it to believe the note.
 
 **Models.** The default is a list of free Gemini models. If one is overloaded or out of quota it rests, and the next
 one continues the same conversation. Claude is one setting away. A daily spending limit protects the public site.
